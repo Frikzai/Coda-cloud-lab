@@ -1,0 +1,47 @@
+{
+  // Common workstation for every student, whatever the laptop OS (macOS, Windows, Linux).
+  // Open it with GitHub Codespaces: "Code" > "Codespaces" > "Create codespace on main".
+  "name": "CODA - Cloud administration lab",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+
+  "features": {
+    "ghcr.io/devcontainers/features/aws-cli:1": {},
+    "ghcr.io/devcontainers/features/terraform:1": {
+      "version": "latest",
+      "tflint": "latest"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "installZsh": false
+    }
+  },
+
+  // 2 cores are enough and keep students within the free Codespaces quota
+  "hostRequirements": {
+    "cpus": 2
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "hashicorp.terraform",
+        "ms-azuretools.vscode-docker",
+        "redhat.vscode-yaml",
+        "timonwong.shellcheck"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "[terraform]": {
+          "editor.defaultFormatter": "hashicorp.terraform"
+        },
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  },
+
+  // Make every lab script executable and install small helpers
+  "postCreateCommand": "find . -name '*.sh' -exec chmod +x {} + && sudo apt-get update -qq && sudo apt-get install -y -qq jq dnsutils > /dev/null",
+
+  // Friendly reminder at each start
+  "postStartCommand": "echo 'Bienvenue ! Lance ./setup.sh pour configurer ton environnement (a refaire a chaque nouvelle session Learner Lab).'"
+}

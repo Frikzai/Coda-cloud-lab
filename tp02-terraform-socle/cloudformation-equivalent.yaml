@@ -1,0 +1,86 @@
+# Equivalent CloudFormation excerpt (1 AZ) - for comparison with Terraform
+# Can be deployed with: aws cloudformation deploy --template-file cloudformation-equivalent.yaml \
+#   --stack-name codashop-cfn --parameter-overrides Student=prenom AdminCidr=1.2.3.4/32
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CodaShop - socle reseau (version CloudFormation)
+
+Parameters:
+  Student:
+    Type: String
+  AdminCidr:
+    Type: String
+  LatestAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.30.0.0/16
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: !Sub "codashop-${Student}-cfn" }]
+
+  Igw:
+    Type: AWS::EC2::InternetGateway
+
+  IgwAttach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref Igw
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.30.0.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: true
+
+  PublicRt:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: IgwAttach
+    Properties:
+      RouteTableId: !Ref PublicRt
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Igw
+
+  RtAssoc:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRt
+
+  WebSg:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP public, SSH admin
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref AdminCidr }
+
+  Web:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmi
+      InstanceType: t3.micro
+      KeyName: vockey
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref WebSg]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          dnf install -y nginx
+          echo "<h1>CodaShop - CloudFormation edition</h1>" > /usr/share/nginx/html/index.html
+          systemctl enable --now nginx
+
+Outputs:
+  Url:
+    Value: !Sub "http://${Web.PublicIp}"

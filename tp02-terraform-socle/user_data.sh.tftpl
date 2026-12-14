@@ -1,0 +1,14 @@
+#!/bin/bash
+set -euxo pipefail
+dnf install -y nginx
+TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+IID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+AZ=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+cat > /usr/share/nginx/html/index.html <<EOF
+<!doctype html><html><head><meta charset="utf-8"><title>CodaShop</title></head>
+<body style="font-family:sans-serif;text-align:center;margin-top:10%">
+<h1>CodaShop - ${student}</h1>
+<p>Servi par <b>$IID</b> dans <b>$AZ</b></p>
+</body></html>
+EOF
+systemctl enable --now nginx

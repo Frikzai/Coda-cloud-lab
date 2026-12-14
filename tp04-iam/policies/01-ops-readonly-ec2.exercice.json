@@ -1,0 +1,20 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "A_COMPLETER_LectureEC2",
+      "Effect": "Allow",
+      "Action": ["???"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "A_COMPLETER_RebootSeulementCodaShop",
+      "Effect": "Allow",
+      "Action": ["???"],
+      "Resource": "arn:aws:ec2:*:*:instance/*",
+      "Condition": {
+        "StringEquals": { "???": "codashop" }
+      }
+    }
+  ]
+}

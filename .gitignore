@@ -1,0 +1,15 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+terraform.tfvars
+*.auto.tfvars
+.terraform.lock.hcl
+
+# Secrets - never commit these
+*.pem
+.aws/
+.coda-env
