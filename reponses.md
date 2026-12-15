@@ -51,3 +51,37 @@ Du plus de contrôle au plus simple :
 | Lambda | une fonction déclenchée par un événement (15 min max) | tout le reste |
 
 Fargate n'est pas un orchestrateur : c'est un moteur d'exécution sans serveur, utilisable par ECS comme par EKS.
+
+## B1. Le site CodaShop en image privée sur ECR
+L'image part de `php:8.3-apache`, tirée d'ECR Public pour éviter la limite de téléchargements de Docker Hub, et embarque le site du TP2 (`tp03-conteneurs/Dockerfile`). Terraform crée un dépôt ECR privé avec scan à chaque push. La task definition n'injecte la page de démo nginx que si l'image par défaut est utilisée.
+
+```bash
+REPO=$(terraform output -raw ecr_repository_url)
+aws ecr get-login-password | docker login --username AWS --password-stdin ${REPO%%/*}
+docker build --provenance=false -t $REPO:v1 -f Dockerfile --build-arg STUDENT=$TF_VAR_student ../tp02-terraform-socle/site
+docker push $REPO:v1
+terraform apply -var image=$REPO:v1
+```
+
+Sur Fargate, l'IMDS d'EC2 n'existe pas : le site lit les métadonnées de la tâche ECS (`ECS_CONTAINER_METADATA_URI_V4`). Vérification le 15/12/2026 :
+
+```
+$ curl -s "http://<IP>/?api=health"
+{"status":"ok","runtime":"Fargate","instance":"task-ae00390a5fa7","az":"us-east-1b"}
+```
+
+Les logs d'accès arrivent toujours dans CloudWatch, au format Apache cette fois.
+
+**Piège rencontré** : sans `--provenance=false`, Docker pousse un index OCI (l'image et une attestation de provenance). ECR refuse de scanner l'index (`UnsupportedImageTypeException`). Il faut viser l'image amd64 par son digest, qui avait bien été scannée au push.
+
+**Résultat du scan de base** :
+
+| Sévérité | Failles |
+|---|---|
+| CRITICAL | 16 |
+| HIGH | 228 |
+| MEDIUM | 31 |
+| LOW | 7 |
+| UNDEFINED | 956 |
+
+Ces failles viennent des paquets Debian de l'image de base, pas du code du site, qui n'ajoute aucun paquet. Une image « officielle » n'est donc pas une image sûre. Pistes, à chiffrer au TP5 : reconstruire régulièrement avec `--pull` pour récupérer les correctifs, passer à une base plus légère (Alpine, ou une image minimale sans gestionnaire de paquets), et activer le scan amélioré (Amazon Inspector), qui indique quelles failles ont un correctif disponible.
