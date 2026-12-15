@@ -35,9 +35,9 @@ resource "aws_subnet" "public" {
   #   - cidr_block: use cidrsubnet(var.vpc_cidr, 8, count.index)
   #   - availability_zone: pick local.azs[count.index]
   #   - map_public_ip_on_launch: instances must get a public IP automatically
-  cidr_block              = null # TODO
-  availability_zone       = null # TODO
-  map_public_ip_on_launch = null # TODO
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, count.index)
+  availability_zone       = local.azs[count.index]
+  map_public_ip_on_launch = true
 
   tags = {
     Name = "${local.name}-public-${local.azs[count.index]}"
@@ -60,8 +60,10 @@ resource "aws_subnet" "private" {
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.main.id
 
-  # TODO 2: add a "route" block that sends all traffic (0.0.0.0/0)
-  #   to the Internet Gateway created above. Without it, the subnet is not public!
+  route {
+    cidr_block = "0.0.0.0/0"
+    gateway_id = aws_internet_gateway.igw.id
+  }
 
   tags = { Name = "${local.name}-rt-public" }
 }
@@ -93,13 +95,19 @@ resource "aws_security_group" "web" {
 resource "aws_vpc_security_group_ingress_rule" "http" {
   security_group_id = aws_security_group.web.id
   description       = "HTTP"
-  # TODO
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
 }
 
 resource "aws_vpc_security_group_ingress_rule" "ssh" {
   security_group_id = aws_security_group.web.id
   description       = "SSH admin"
-  # TODO
+  cidr_ipv4         = var.admin_cidr
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
@@ -142,8 +150,10 @@ resource "aws_instance" "web" {
     http_tokens = "required" # IMDSv2 required (security best practice)
   }
 
+  user_data_replace_on_change = true
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
     student = var.student
+    site    = base64gzip(file("${path.module}/site/index.php"))
   })
 
   tags = { Name = "${local.name}-web" }
