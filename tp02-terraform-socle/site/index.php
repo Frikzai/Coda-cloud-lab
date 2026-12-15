@@ -132,6 +132,7 @@ $facts = [
 <script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="assets/style.css?v=<?= e($version) ?>">
 <script src="assets/app.js?v=<?= e($version) ?>" defer></script>
+<script src="assets/game.js?v=<?= e($version) ?>" defer></script>
 </head>
 <body>
 <div class="progress" aria-hidden="true"></div>
@@ -139,7 +140,7 @@ $facts = [
 <header class="top">
   <div class="brand">
     <a class="logo" href="#top" aria-label="CodaShop, accueil"><i class="dot"></i>coda<b>shop</b></a>
-    <button class="play" type="button" popovertarget="game" aria-label="Mini-jeu : attrape les paquets">
+    <button class="play" type="button" aria-haspopup="dialog" aria-label="Jouer à Astreinte, le mini-jeu">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7.5 10.5v3M6 12h3M15.5 11.5h.01M18 13.5h.01"/></svg>
     </button>
   </div>
@@ -332,11 +333,20 @@ $facts = [
   <ul class="pal-list" id="pal-list" role="listbox"></ul>
 </dialog>
 
-<div class="game" id="game" popover role="dialog" aria-label="Mini-jeu">
-  <div class="g-head"><b>Attrape les paquets</b><button class="g-x" type="button" popovertarget="game" popovertargetaction="hide" aria-label="Fermer le jeu">×</button></div>
-  <canvas class="g-cv" tabindex="0" aria-label="Déplace le serveur pour attraper les paquets verts et éviter les bugs roses"></canvas>
-  <p class="g-msg" role="status"></p>
-</div>
+<dialog class="arcade" aria-labelledby="a-title">
+  <div class="a-head">
+    <b id="a-title">Astreinte</b>
+    <button class="a-mute" type="button">son : on</button>
+    <form method="dialog"><button class="a-x" aria-label="Fermer le jeu">×</button></form>
+  </div>
+  <canvas class="a-cv" tabindex="0" aria-label="Jeu Astreinte : déplace ton bot sur les serveurs en incident pour les réparer avant qu’ils tombent en panne"></canvas>
+  <p class="a-status" role="status"></p>
+  <div class="a-pick" hidden>
+    <p class="kicker">Rétro du soir</p>
+    <h3 class="a-pick-t"></h3>
+    <div class="a-cards"></div>
+  </div>
+</dialog>
 
 <div class="toast" role="status"></div>
 

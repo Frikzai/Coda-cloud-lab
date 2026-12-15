@@ -175,7 +175,7 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .drawer.open{transform:none}
 .drawer header{display:flex;justify-content:space-between;align-items:center}
 .drawer h2{font-size:1.6rem;letter-spacing:-.03em}
-.x,.g-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--fg);font-size:1.3rem;cursor:pointer}
+.x,.a-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--fg);font-size:1.3rem;cursor:pointer}
 .ship{margin:18px 0 8px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);font-size:.9rem}
 .lines{list-style:none;padding:0;flex:1;overflow:auto}
 .lines li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:.92rem}
@@ -212,11 +212,25 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .play:hover{color:var(--lime);border-color:rgba(198,255,61,.4);transform:rotate(-12deg)}
 .play .ico{width:18px;height:18px}
 html:not(.js) .play{display:none}
-.game{position:fixed;inset:80px auto auto max(12px,calc(50% - 590px));margin:0;width:min(352px,calc(100% - 24px));height:auto;padding:16px;border:1px solid var(--line);border-radius:20px;background:rgba(14,14,23,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--fg);box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
-.game:popover-open{animation:palIn .35s var(--ease)}
-.g-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.g-cv{display:block;width:100%;aspect-ratio:32/22;border-radius:12px;background:#0a0a11;touch-action:none;cursor:crosshair}
-.g-msg{margin-top:10px;font:.75rem/1.4 var(--mono);color:var(--muted);text-align:center}
+.arcade{margin:auto;width:min(880px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--bg2);color:var(--fg);box-shadow:0 40px 120px -20px rgba(0,0,0,.85);overflow:auto}
+.arcade::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(6px)}
+.arcade[open]{animation:palIn .35s var(--ease)}
+.a-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.a-head b{flex:1;font-size:1.1rem;letter-spacing:-.02em}
+.a-mute{font:600 .75rem/1 var(--mono);padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer}
+.a-mute:hover{color:var(--fg)}
+.a-cv{display:block;width:min(100%,calc((100svh - 150px) * 1.6));margin-inline:auto;aspect-ratio:8/5;border-radius:14px;background:#0a0a11;touch-action:none;cursor:crosshair}
+.a-cv:focus-visible{outline-offset:2px}
+.a-cv.tall{aspect-ratio:5/8;width:min(100%,calc((100svh - 150px) * .625))}
+.a-status{margin-top:10px;font:.75rem/1.4 var(--mono);color:var(--muted);text-align:center}
+.a-pick{position:absolute;inset:0;border-radius:inherit;display:grid;align-content:center;justify-items:center;gap:14px;padding:20px;background:rgba(7,7,12,.88);text-align:center;overflow:auto}
+.a-pick h3{font-size:clamp(1.05rem,2.4vw,1.4rem);letter-spacing:-.02em;max-width:34ch}
+.a-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;width:min(680px,100%)}
+.a-cards button{text-align:left;padding:16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);font:inherit;cursor:pointer;transition:border-color .2s,transform .3s var(--ease),background .2s}
+.a-cards button:hover,.a-cards button:focus-visible{border-color:var(--lime);background:rgba(198,255,61,.08);transform:translateY(-3px)}
+.a-cards b{display:block;margin-bottom:6px}
+.a-cards span{font-size:.88rem;color:var(--muted)}
+@media (max-width:640px){.arcade{padding:10px}.a-cards{grid-template-columns:1fr}.a-cards button{padding:10px 12px}.a-pick{gap:8px;padding:12px;align-content:start}}
 @media (max-width:900px){.infra,.live{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){.top nav,.kbd{display:none}.facts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}html{scroll-behavior:auto}}
