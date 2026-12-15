@@ -108,23 +108,6 @@
       });
       b.addEventListener('pointerleave', () => { b.style.setProperty('--x', '0px'); b.style.setProperty('--y', '0px'); });
     });
-    const cur = document.createElement('div');
-    cur.className = 'cursor';
-    cur.setAttribute('aria-hidden', 'true');
-    document.body.append(cur);
-    let cx = innerWidth / 2, cy = innerHeight / 2, tx = cx, ty = cy;
-    addEventListener('pointermove', (e) => {
-      tx = e.clientX;
-      ty = e.clientY;
-      cur.classList.toggle('big', !!e.target.closest('a, button, input, .globe'));
-    }, { passive: true });
-    const follow = () => {
-      cx += (tx - cx) * 0.2;
-      cy += (ty - cy) * 0.2;
-      cur.style.transform = `translate(${cx}px, ${cy}px)`;
-      requestAnimationFrame(follow);
-    };
-    follow();
   }
 
   const cv = $('.gl'), gl = cv.getContext('webgl', { antialias: false });

@@ -185,8 +185,6 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .total{display:flex;justify-content:space-between;font-size:1.2rem;margin:16px 0}
 .checkout{width:100%;justify-content:center}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:95}
-.cursor{position:fixed;top:-18px;left:-18px;width:36px;height:36px;border:1.5px solid #fff;border-radius:50%;pointer-events:none;z-index:99;mix-blend-mode:difference;transition:width .3s,height .3s,top .3s,left .3s,background .3s}
-.cursor.big{width:64px;height:64px;top:-32px;left:-32px;background:#fff}
 
 [hidden]{display:none!important}
 .tools{display:flex;align-items:center;gap:8px}
