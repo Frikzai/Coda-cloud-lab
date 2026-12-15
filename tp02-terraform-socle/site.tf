@@ -20,7 +20,7 @@ resource "terraform_data" "site" {
   provisioner "remote-exec" {
     inline = [
       "set -e",
-      "cloud-init status --wait > /dev/null || true",
+      "sudo timeout 600 cloud-init status --wait",
       "sudo cp -r /tmp/site/. /usr/share/nginx/html/",
       "echo ${local.site_hash} | sudo tee /etc/codashop-version > /dev/null",
       "rm -rf /tmp/site",
