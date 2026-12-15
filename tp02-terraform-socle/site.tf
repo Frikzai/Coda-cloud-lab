@@ -1,15 +1,29 @@
-resource "aws_s3_bucket" "site" {
-  bucket_prefix = "${local.name}-site-"
-  force_destroy = true
-
-  tags = { Name = "${local.name}-site" }
+locals {
+  site_hash = sha1(join(",", [for f in fileset("${path.module}/site", "**") : filesha1("${path.module}/site/${f}")]))
 }
 
-resource "aws_s3_object" "site" {
-  for_each = fileset("${path.module}/site", "**")
+resource "terraform_data" "site" {
+  triggers_replace = [aws_instance.web.id, local.site_hash]
 
-  bucket      = aws_s3_bucket.site.id
-  key         = each.value
-  source      = "${path.module}/site/${each.value}"
-  source_hash = filemd5("${path.module}/site/${each.value}")
+  connection {
+    type        = "ssh"
+    host        = aws_instance.web.public_ip
+    user        = "ec2-user"
+    private_key = file(pathexpand("~/.ssh/labsuser.pem"))
+  }
+
+  provisioner "file" {
+    source      = "${path.module}/site"
+    destination = "/tmp"
+  }
+
+  provisioner "remote-exec" {
+    inline = [
+      "set -e",
+      "cloud-init status --wait > /dev/null || true",
+      "sudo cp -r /tmp/site/. /usr/share/nginx/html/",
+      "echo ${local.site_hash} | sudo tee /etc/codashop-version > /dev/null",
+      "rm -rf /tmp/site",
+    ]
+  }
 }

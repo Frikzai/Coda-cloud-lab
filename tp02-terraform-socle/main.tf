@@ -153,9 +153,6 @@ resource "aws_instance" "web" {
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
     student = var.student
-    bucket  = aws_s3_bucket.site.id
-    region  = var.region
-    version = sha1(join(",", [for o in aws_s3_object.site : o.source_hash]))
   })
 
   tags = { Name = "${local.name}-web" }
