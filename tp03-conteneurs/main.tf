@@ -162,7 +162,9 @@ output "find_task_ip" {
   description = "Commande pour récupérer l'IP publique de la tâche"
   value       = <<-EOT
     TASK=$(aws ecs list-tasks --cluster ${aws_ecs_cluster.main.name} --service-name ${aws_ecs_service.web.name} --query 'taskArns[0]' --output text)
+    [ "$TASK" != "None" ] || { echo "Aucune tâche lancée pour l'instant, réessaie dans 30 s" >&2; exit 1; }
     ENI=$(aws ecs describe-tasks --cluster ${aws_ecs_cluster.main.name} --tasks $TASK --query "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value" --output text)
+    [ -n "$ENI" ] || { echo "Tâche en cours de démarrage, réessaie dans 30 s" >&2; exit 1; }
     aws ec2 describe-network-interfaces --network-interface-ids $ENI --query 'NetworkInterfaces[0].Association.PublicIp' --output text
   EOT
 }
