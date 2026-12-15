@@ -413,6 +413,7 @@
     ...$$('.top nav a').map((a) => ({ label: `Aller à : ${a.textContent}`, hint: 'section', run: () => $(a.getAttribute('href')).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }) })),
     { label: 'Ouvrir le panier', hint: 'panier', run: () => openCart(true) },
     { label: 'Lancer les confettis', hint: 'fun', run: confetti },
+    { label: 'Jouer au mini-jeu', hint: 'fun', run: () => game.showPopover?.() },
     { label: 'Voir le health check', hint: '?api=health', run: () => open('?api=health', '_blank', 'noopener') },
   ];
   const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -527,6 +528,111 @@
     const out = run ? await run() : `commande introuvable : ${line} (tape help)`;
     if (out) out.split('\n').forEach((t) => echo(t));
   });
+
+  const game = $('#game'), gcv = $('.g-cv', game), g = gcv.getContext('2d'), gmsg = $('.g-msg', game);
+  const GW = 320, GH = 220, BEST = 'codashop-game-best';
+  if (!game.showPopover) { $('.play').hidden = true; game.hidden = true; }
+  let best = 0, px = GW / 2, dir = 0, falling = [], score = 0, lives = 3, playing = false, spawnIn = 0, last = 0, raf = 0;
+  try { best = Number(localStorage.getItem(BEST)) || 0; } catch {}
+  const gdraw = () => {
+    g.clearRect(0, 0, GW, GH);
+    g.fillStyle = 'rgba(255,255,255,.05)';
+    for (let x = 16; x < GW; x += 32) g.fillRect(x, 0, 1, GH);
+    for (const it of falling) {
+      g.fillStyle = it.bug ? '#ff4fd8' : '#c6ff3d';
+      g.beginPath();
+      if (it.bug) g.arc(it.x, it.y, 7, 0, 7); else g.roundRect(it.x - 6, it.y - 6, 12, 12, 3);
+      g.fill();
+    }
+    g.fillStyle = '#7c5cff';
+    g.beginPath();
+    g.roundRect(px - 28, GH - 16, 56, 10, 4);
+    g.fill();
+    g.fillStyle = '#c6ff3d';
+    for (let k = 0; k < 3; k++) g.fillRect(px - 18 + k * 8, GH - 13, 4, 4);
+    g.font = '600 12px ui-monospace, monospace';
+    g.fillStyle = '#f4f4f8';
+    g.textAlign = 'left';
+    g.fillText(`score ${score} · record ${best}`, 10, 20);
+    g.textAlign = 'right';
+    g.fillText('♥'.repeat(Math.max(lives, 0)) + '♡'.repeat(3 - Math.max(lives, 0)), GW - 10, 20);
+  };
+  const gover = () => {
+    playing = false;
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem(BEST, String(best)); } catch {}
+    }
+    gdraw();
+    gmsg.textContent = `Perdu : ${score} paquet${score > 1 ? 's' : ''} livré${score > 1 ? 's' : ''}. Clic ou Espace pour rejouer.`;
+  };
+  const gstep = (t) => {
+    const dt = Math.min((t - last) / 1000, 0.05);
+    last = t;
+    px = Math.max(28, Math.min(GW - 28, px + dir * 260 * dt));
+    spawnIn -= dt;
+    if (spawnIn <= 0) {
+      spawnIn = Math.max(0.3, 0.9 - score * 0.015);
+      falling.push({ x: 14 + Math.random() * (GW - 28), y: -8, v: 80 + score * 4 + Math.random() * 30, bug: Math.random() < 0.25 + Math.min(score, 40) * 0.005 });
+    }
+    falling = falling.filter((it) => {
+      it.y += it.v * dt;
+      if (it.y >= GH - 22 && it.y <= GH - 6 && Math.abs(it.x - px) < 34) {
+        if (it.bug) lives--; else score++;
+        return false;
+      }
+      if (it.y > GH + 8) {
+        if (!it.bug) lives--;
+        return false;
+      }
+      return true;
+    });
+    gdraw();
+    if (lives <= 0) return gover();
+    raf = requestAnimationFrame(gstep);
+  };
+  const gstart = () => {
+    if (playing) return;
+    falling = [];
+    score = 0;
+    lives = 3;
+    spawnIn = 0;
+    playing = true;
+    gmsg.textContent = 'Attrape les paquets verts, évite les bugs roses.';
+    last = performance.now();
+    raf = requestAnimationFrame(gstep);
+  };
+  const gaim = (e) => {
+    const r = gcv.getBoundingClientRect();
+    px = Math.max(28, Math.min(GW - 28, ((e.clientX - r.left) / r.width) * GW));
+    if (!playing) gdraw();
+  };
+  game.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') {
+      cancelAnimationFrame(raf);
+      playing = false;
+      return;
+    }
+    const dpr = Math.min(devicePixelRatio, 2);
+    gcv.width = GW * dpr;
+    gcv.height = GH * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gdraw();
+    gmsg.textContent = 'Clic ou Espace pour lancer · souris, doigt ou ← →';
+    gcv.focus();
+  });
+  gcv.addEventListener('pointerdown', (e) => { gaim(e); gstart(); });
+  gcv.addEventListener('pointermove', gaim);
+  gcv.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      dir = e.key === 'ArrowLeft' ? -1 : 1;
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      gstart();
+    }
+  });
+  gcv.addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') dir = 0; });
 
   renderCart(false);
 })();

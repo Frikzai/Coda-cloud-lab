@@ -175,7 +175,7 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .drawer.open{transform:none}
 .drawer header{display:flex;justify-content:space-between;align-items:center}
 .drawer h2{font-size:1.6rem;letter-spacing:-.03em}
-.x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--fg);font-size:1.3rem;cursor:pointer}
+.x,.g-x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--fg);font-size:1.3rem;cursor:pointer}
 .ship{margin:18px 0 8px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.04);font-size:.9rem}
 .lines{list-style:none;padding:0;flex:1;overflow:auto}
 .lines li{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);font-size:.92rem}
@@ -207,6 +207,16 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .prompt{display:flex;align-items:center;gap:10px;padding:0 20px 18px;font:13px/1.65 var(--mono)}
 .prompt span{color:var(--lime)}
 .prompt input{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:inherit;outline:none;caret-color:var(--lime)}
+.brand{display:flex;align-items:center;gap:12px}
+.play{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:color .2s,border-color .2s,transform .4s var(--ease)}
+.play:hover{color:var(--lime);border-color:rgba(198,255,61,.4);transform:rotate(-12deg)}
+.play .ico{width:18px;height:18px}
+html:not(.js) .play{display:none}
+.game{position:fixed;inset:80px auto auto max(12px,calc(50% - 590px));margin:0;width:min(352px,calc(100% - 24px));height:auto;padding:16px;border:1px solid var(--line);border-radius:20px;background:rgba(14,14,23,.95);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--fg);box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
+.game:popover-open{animation:palIn .35s var(--ease)}
+.g-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.g-cv{display:block;width:100%;aspect-ratio:32/22;border-radius:12px;background:#0a0a11;touch-action:none;cursor:crosshair}
+.g-msg{margin-top:10px;font:.75rem/1.4 var(--mono);color:var(--muted);text-align:center}
 @media (max-width:900px){.infra,.live{grid-template-columns:1fr}.stat-grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:760px){.top nav,.kbd{display:none}.facts{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important}html{scroll-behavior:auto}}

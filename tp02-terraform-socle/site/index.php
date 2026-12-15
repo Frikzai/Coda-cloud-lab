@@ -137,7 +137,12 @@ $facts = [
 <div class="progress" aria-hidden="true"></div>
 
 <header class="top">
-  <a class="logo" href="#top" aria-label="CodaShop, accueil"><i class="dot"></i>coda<b>shop</b></a>
+  <div class="brand">
+    <a class="logo" href="#top" aria-label="CodaShop, accueil"><i class="dot"></i>coda<b>shop</b></a>
+    <button class="play" type="button" popovertarget="game" aria-label="Mini-jeu : attrape les paquets">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7.5 10.5v3M6 12h3M15.5 11.5h.01M18 13.5h.01"/></svg>
+    </button>
+  </div>
   <nav aria-label="Navigation principale">
     <a href="#shop">Collection</a>
     <a href="#live">Live</a>
@@ -326,6 +331,12 @@ $facts = [
   <input class="pal-in" type="text" role="combobox" aria-controls="pal-list" aria-expanded="true" aria-label="Rechercher une action" placeholder="Produit, section ou commande…" autocomplete="off">
   <ul class="pal-list" id="pal-list" role="listbox"></ul>
 </dialog>
+
+<div class="game" id="game" popover role="dialog" aria-label="Mini-jeu">
+  <div class="g-head"><b>Attrape les paquets</b><button class="g-x" type="button" popovertarget="game" popovertargetaction="hide" aria-label="Fermer le jeu">×</button></div>
+  <canvas class="g-cv" tabindex="0" aria-label="Déplace le serveur pour attraper les paquets verts et éviter les bugs roses"></canvas>
+  <p class="g-msg" role="status"></p>
+</div>
 
 <div class="toast" role="status"></div>
 
