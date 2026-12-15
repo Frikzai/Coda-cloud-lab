@@ -226,7 +226,21 @@ html:not(.js) .play{display:none}
 .v3-sw button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer}
 .v3-sw button[aria-pressed=true]{border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,255,61,.25)}
 .v3-price{margin-left:auto;font:700 1.1rem/1 var(--mono)}
-.v3-add{padding:12px 20px}
+.v3-add,.v3-ex{padding:12px 20px}
+.v3-ex[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+.viewer.packing .v3-hint,.viewer.packing .v3-bar{display:none}
+.viewer.away .v3-cv{transform:translateY(-70%) scale(.15) rotate(-12deg);opacity:0;transition:transform .65s cubic-bezier(.55,0,.8,.4),opacity .5s .15s}
+.globe-wrap:has(.flight:not([hidden])) .hint{opacity:0}
+.i3d-wrap{margin-top:56px}
+.i3d{display:block;width:100%;aspect-ratio:2/1;border:1px solid var(--line);border-radius:22px;background:radial-gradient(circle at 50% 35%,rgba(124,92,255,.2),transparent 65%),#0a0a11;cursor:grab;touch-action:pan-y}
+.i3d:active{cursor:grabbing}
+.i3d-key{display:flex;flex-wrap:wrap;gap:8px 24px;margin:16px 0 0;padding:0;list-style:none;font:500 .78rem/1.5 var(--mono);color:var(--muted)}
+.i3d-key i{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:3px;background:var(--k)}
+@media (max-width:640px){.i3d{aspect-ratio:4/3}}
+.dest-l{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;font-size:.9rem;color:var(--muted)}
+.dest{font:inherit;color:var(--fg);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.dest option{background:#11111b}
+.flight{position:absolute;left:50%;bottom:4%;translate:-50% 0;width:max-content;max-width:94%;margin:0;padding:10px 16px;border-radius:14px;background:rgba(11,11,16,.85);border:1px solid rgba(198,255,61,.45);font:600 .78rem/1.4 var(--mono);text-align:center;backdrop-filter:blur(8px)}
 .a-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .a-head b{flex:1;font-size:1.1rem;letter-spacing:-.02em}
 .a-mute{font:600 .75rem/1 var(--mono);padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer}

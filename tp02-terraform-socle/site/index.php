@@ -278,6 +278,7 @@ $facts = [
       <div class="globe-wrap reveal">
         <canvas class="globe" role="img" aria-label="Globe 3D : la boutique est servie depuis us-east-1, en Virginie du Nord, vers Paris, Montréal, Dakar et São Paulo"></canvas>
         <p class="hint" aria-hidden="true">← glisse pour faire tourner →</p>
+        <p class="flight" role="status" hidden></p>
       </div>
       <div>
         <p class="kicker reveal" data-scramble>Live · <?= e($ec2['az']) ?></p>
@@ -370,6 +371,15 @@ $facts = [
         </form>
       </div>
     </div>
+    <div class="wrap i3d-wrap reveal">
+      <canvas class="i3d" hidden role="img" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>" aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet, et l’instance EC2 dans le subnet public de <?= e($ec2['az']) ?>"></canvas>
+      <ul class="i3d-key">
+        <li><i style="--k:#c6ff3d"></i>Subnets publics 10.10.0.0/24 et 10.10.1.0/24, route 0.0.0.0/0 vers l’IGW</li>
+        <li><i style="--k:#b9a6ff"></i>Subnets privés 10.10.10.0/24 et 10.10.11.0/24, sans NAT</li>
+        <li><i style="--k:#00d4ff"></i>Security group : 80 ouvert, 22 réservé à l’admin</li>
+        <li>Glisse pour tourner · paquets verts : requêtes, bleus : réponses</li>
+      </ul>
+    </div>
   </section>
 
   <section class="sec" id="news">
@@ -403,6 +413,9 @@ $facts = [
   <header><h2>Panier</h2><button class="x" type="button" aria-label="Fermer le panier">×</button></header>
   <div class="ship"><p class="ship-t"></p><i class="bar"><i></i></i></div>
   <ul class="lines"></ul>
+  <label class="dest-l">Livrer à
+    <select class="dest"><option value="1">Paris</option><option value="2">Montréal</option><option value="3">Dakar</option><option value="4">São Paulo</option></select>
+  </label>
   <p class="total"><span>Total</span><b>0,00 €</b></p>
   <button class="btn btn-main checkout" type="button">Commander (démo)</button>
 </aside>
@@ -421,6 +434,7 @@ $facts = [
   <p class="v3-hint">Glisse pour tourner · molette ou +/− pour zoomer</p>
   <div class="v3-bar">
     <div class="v3-sw" role="group" aria-label="Couleurs" hidden></div>
+    <button class="btn btn-ghost v3-ex" type="button" aria-pressed="false" hidden>Vue éclatée</button>
     <p class="v3-price"></p>
     <button class="btn btn-main add v3-add" type="button">Ajouter au panier</button>
   </div>

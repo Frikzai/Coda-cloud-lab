@@ -247,13 +247,14 @@
   const home = cities[0].v;
   const arcs = cities.slice(1).map(({ v }) => {
     const w = Math.acos(home[0] * v[0] + home[1] * v[1] + home[2] * v[2]);
-    return Array.from({ length: 49 }, (_, i) => {
+    return Object.assign(Array.from({ length: 49 }, (_, i) => {
       const s = i / 48, k1 = Math.sin((1 - s) * w) / Math.sin(w), k2 = Math.sin(s * w) / Math.sin(w), lift = 1 + Math.sin(Math.PI * s) * w * 0.2;
       return [0, 1, 2].map((j) => (k1 * home[j] + k2 * v[j]) * lift);
-    });
+    }), { km: Math.round(w * 6371) });
   });
   const ct = Math.cos(0.35), st = Math.sin(0.35);
-  let rot = 167 * D, grab = null, R = 0, mid = 0, gOn = false;
+  let rot = 167 * D, grab = null, R = 0, mid = 0, gOn = false, flight = null;
+  const tag = $('.flight');
   const proj = ([x, y, z]) => {
     const ca = Math.cos(rot), sa = Math.sin(rot), x1 = x * ca - z * sa, z1 = x * sa + z * ca;
     return [mid + x1 * R, mid - (y * ct - z1 * st) * R, y * st + z1 * ct];
@@ -292,6 +293,41 @@
       const [x, y, z] = proj(arc[Math.floor(((t / 2600 + k * 0.27) % 1) * 48)]);
       if (z > 0) { ctx.fillStyle = '#c6ff3d'; ctx.beginPath(); ctx.arc(x, y, 2.8, 0, 7); ctx.fill(); }
     });
+    if (flight) {
+      const arc = arcs[flight.k - 1], m = arc[24], q = Math.min(1, Math.max(0, (t - flight.t0) / 3400)), e = q * q * (3 - 2 * q);
+      const u = e * 48, i = Math.min(47, Math.floor(u)), f = u - i, at = arc[i].map((c, j) => c + (arc[i + 1][j] - c) * f), goal = Math.PI / 2 - Math.atan2(m[2], m[0]);
+      if (grab === null) rot += Math.atan2(Math.sin(goal - rot), Math.cos(goal - rot)) * 0.06;
+      ctx.save();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = ctx.shadowColor = '#c6ff3d';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      let pen = false;
+      for (const p of [...arc.slice(0, i + 1), at]) {
+        const [x, y, z] = proj(p);
+        if (z > 0) { if (pen) ctx.lineTo(x, y); else ctx.moveTo(x, y); pen = true; } else pen = false;
+      }
+      ctx.stroke();
+      const [x, y, z] = proj(at);
+      if (q < 1 && z > 0) {
+        ctx.translate(x, y);
+        ctx.rotate(t / 240);
+        ctx.fillStyle = '#c99a62';
+        ctx.fillRect(-7, -7, 14, 14);
+        ctx.fillStyle = '#c6ff3d';
+        ctx.fillRect(-7, -1.5, 14, 3);
+      }
+      ctx.restore();
+      const a = (t - flight.t0 - 3400) / 1400, [cx, cy, cz] = proj(cities[flight.k].v);
+      if (a > 0 && a < 1 && cz > 0) {
+        ctx.strokeStyle = `rgba(198,255,61,${1 - a})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5 + a * 36, 0, 7);
+        ctx.stroke();
+      }
+      if (q >= 1 && !flight.done) { flight.done = true; tag.textContent = flight.end; confetti(); }
+    }
     ctx.font = '600 11px ui-monospace, monospace';
     cities.forEach((c, k) => {
       const [x, y, z] = proj(c.v);
@@ -303,7 +339,7 @@
       ctx.fillStyle = 'rgba(244,244,248,.85)';
       ctx.fillText(c.name, x + 9, y - 7);
     });
-    if (grab === null && !reduce) rot += 0.0025;
+    if (grab === null && !reduce && !flight) rot += 0.0025;
     if (gOn && !reduce) requestAnimationFrame(drawGlobe);
   };
   globe.addEventListener('pointerdown', (e) => { grab = e.clientX; globe.setPointerCapture(e.pointerId); });
@@ -317,6 +353,17 @@
   fit();
   addEventListener('resize', () => { fit(); drawGlobe(performance.now()); });
   watch(globe, (v) => { const was = gOn; gOn = v; if (v && !was) requestAnimationFrame(drawGlobe); });
+  const fly = (k, id) => {
+    const km = arcs[k - 1].km, when = new Date(Date.now() + (1 + Math.ceil(km / 2500)) * 864e5).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+    const end = `${id} livré à ${cities[k].name} ✓ en accéléré · vraie estimation : ${when}`;
+    say('Commande simulée ✓ Rien n’est facturé, c’est une démo.');
+    tag.textContent = reduce ? end : `${id} · us-east-1 → ${cities[k].name} · ${km.toLocaleString('fr-FR')} km`;
+    tag.hidden = false;
+    clearTimeout(tag.timer);
+    tag.timer = setTimeout(() => { tag.hidden = true; flight = null; }, 11000);
+    if (!reduce) flight = { k, t0: performance.now() + 900, end };
+    globe.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  };
 
   const live = $('#live'), status = $('.status span', live), spark = $('.spark', live), sctx = spark.getContext('2d'), loads = [];
   const metric = (k) => $(`[data-m="${k}"]`, live);
@@ -476,12 +523,14 @@
     else if (b.classList.contains('kbd')) openPal();
     else if (b.classList.contains('x')) openCart(false);
     else if (b.classList.contains('checkout')) {
+      const ids = Object.keys(cart), k = +$('.dest', drawer).value || 1, id = `CS-${Math.random().toString(16).slice(2, 6).toUpperCase()}`;
       cart = {};
       save();
       renderCart(false);
       openCart(false);
-      say('Commande simulée ✓ Rien n’est facturé, c’est une démo.');
-      confetti();
+      const ev = new CustomEvent('coda:pack', { cancelable: true, detail: { ids, city: cities[k].name, id } });
+      if (reduce || document.dispatchEvent(ev)) fly(k, id);
+      else ev.detail.done.then(() => fly(k, id));
     }
   });
   scrim.addEventListener('click', () => openCart(false));

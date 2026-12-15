@@ -27,6 +27,7 @@
   const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]); };
   const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); };
   const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); };
+  const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); };
   const trans = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]);
   const sc3 = (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]);
 
@@ -47,11 +48,12 @@
   };
   const shp = prog(`attribute vec3 aP;attribute vec3 aN;attribute vec2 aU;uniform mat4 uMvp;uniform mat4 uM;uniform mat3 uNm;varying vec3 vN;varying vec3 vW;varying vec2 vU;
 void main(){vN=uNm*aN;vW=(uM*vec4(aP,1.)).xyz;vU=aU;gl_Position=uMvp*vec4(aP,1.);}`, `precision mediump float;
-uniform vec3 uCol;uniform vec3 uRim;uniform vec3 uEye;uniform float uGloss;uniform float uTex;uniform sampler2D uS;varying vec3 vN;varying vec3 vW;varying vec2 vU;
-void main(){vec3 n=normalize(vN),v=normalize(uEye-vW),l=normalize(vec3(.45,.85,.65)),f=normalize(vec3(-.8,.15,.4));vec3 b=uCol;
+uniform vec3 uCol;uniform vec3 uRim;uniform vec3 uEye;uniform vec3 uL;uniform float uGloss;uniform float uTex;uniform sampler2D uS;varying vec3 vN;varying vec3 vW;varying vec2 vU;
+void main(){vec3 n=normalize(vN),v=normalize(uEye-vW),l=normalize(uL),f=normalize(vec3(-.8,.15,.4));vec3 b=uCol;
 if(uTex>.5&&vU.x>-.5){vec4 t=texture2D(uS,vU);b=b*(1.-t.a)+t.rgb;}
-float d=max(dot(n,l),0.),fl=max(dot(n,f),0.),hm=.5+.5*n.y,sp=pow(max(dot(n,normalize(l+v)),0.),mix(10.,120.,uGloss))*(.12+uGloss*.9),rm=pow(1.-max(dot(n,v),0.),3.);
-gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.9)+fl*vec3(.18,.22,.35))+sp+rm*uRim*.7,1.);}`, ['aP', 'aN', 'aU']);
+float nv=max(dot(n,v),0.),d=max(dot(n,l),0.),fl=max(dot(n,f),0.),hm=.5+.5*n.y,sp=pow(max(dot(n,normalize(l+v)),0.),mix(10.,120.,uGloss))*(.12+uGloss*.9),rm=pow(1.-nv,3.);
+vec3 r=reflect(-v,n);float env=smoothstep(.8,.96,dot(r,l))*1.1+smoothstep(0.,.05,r.y)*(1.-smoothstep(.1,.18,r.y))*.5+smoothstep(.4,1.,r.y)*.12;
+gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.9)+fl*vec3(.18,.22,.35))+sp+rm*uRim*.7+env*mix(.25,1.,.06+.94*pow(1.-nv,5.))*uGloss*uGloss*vec3(.95,.97,1.),1.);}`, ['aP', 'aN', 'aU']);
   const sdw = prog(`attribute vec3 aP;uniform mat4 uMvp;varying vec2 vQ;void main(){vQ=aP.xz;gl_Position=uMvp*vec4(aP,1.);}`,
     `precision mediump float;varying vec2 vQ;void main(){gl_FragColor=vec4(0.,0.,0.,.5*pow(1.-smoothstep(0.,1.,length(vQ)),1.6));}`, ['aP']);
   if (!shp || !sdw) return;
@@ -188,7 +190,8 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     return {
       p: buf(new Float32Array(g.p), gl.ARRAY_BUFFER), n: buf(new Float32Array(g.n), gl.ARRAY_BUFFER), u: buf(new Float32Array(g.u), gl.ARRAY_BUFFER),
       i: buf(new Uint16Array(g.i), gl.ELEMENT_ARRAY_BUFFER), count: g.i.length, pos: g.p,
-      col: rgb(col).map((c) => c * (o.main || 1)), tex: o.tex || null, gloss: o.gloss ?? 0.3, main: o.main || 0,
+      col: rgb(col).map((c) => c * (o.main || 1)), tex: o.tex || null, gloss: o.gloss ?? 0.3, main: o.main || 0, inner: !!o.inner,
+      mat: o.mat || (o.lift ? (v) => (v.ex ? trans(0, o.lift * v.ex, 0) : null) : null),
     };
   };
   const finish = (parts, o) => {
@@ -205,7 +208,7 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
       delete q.pos;
     }
     const s = (Rxz / R) * 1.15;
-    return { parts, base: mul(sc3(1 / R, 1 / R, 1 / R), trans(-c[0], -c[1], -c[2])), ground: mul(trans(0, (lo[1] - c[1]) / R - 0.004, 0), sc3(s, 1, s)), fill: 1.05, ...o };
+    return { parts, base: mul(sc3(1 / R, 1 / R, 1 / R), trans(-c[0], -c[1], -c[2])), ground: mul(trans(0, (lo[1] - c[1]) / R - 0.004, 0), sc3(s, 1, s)), bot: (lo[1] - c[1]) / R, fill: 1.05, ...o };
   };
   const stickerTex = (sh, bg, fg, t) => {
     const xs = sh.map((p) => p[0]), zs = sh.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), sw = Math.max(...xs) - x0, sd = Math.max(...zs) - z0;
@@ -313,17 +316,26 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
           c += w;
         }
       }));
+      const pcb = geo(), plate = geo(), sw = geo(), stem = geo();
       rbox(kase, [3.38, 0.22, 1.18], 0.07);
+      rbox(pcb, [3.24, 0.025, 1.06], 0.012, [0, 0.03, 0], {}, 1);
+      rbox(plate, [3.28, 0.02, 1.1], 0.01, [0, 0.07, 0], {}, 1);
       rows.forEach((row, r) => {
         let c = 0;
         for (const [w, t] of row) {
-          rbox(G[t], [w * U - 0.026, 0.11, U - 0.026], 0.028, [-1.6 + (c + w / 2) * U, 0.165, (r - 2) * U], { py: [c / 16, r / 5, (c + w) / 16, (r + 1) / 5] }, 2);
+          const x = -1.6 + (c + w / 2) * U, z = (r - 2) * U;
+          rbox(G[t], [w * U - 0.026, 0.11, U - 0.026], 0.028, [x, 0.165, z], { py: [c / 16, r / 5, (c + w) / 16, (r + 1) / 5] }, 2);
+          rbox(sw, [0.15, 0.07, 0.15], 0.02, [x, 0.115, z], {}, 1);
+          rbox(stem, [0.06, 0.05, 0.016], 0.004, [x, 0.17, z], {}, 1);
+          rbox(stem, [0.016, 0.05, 0.06], 0.004, [x, 0.17, z], {}, 1);
           c += w;
         }
       });
-      const cap = (g, col, gloss) => part(g, col, { gloss, tex: legends });
-      return finish([part(kase, '#17171f', { main: 1, gloss: 0.5 }), cap(G.a, '#2a2a38', 0.35), cap(G.m, P.c2, 0.35), cap(G.c, P.c1, 0.35), cap(G.e, '#ffc83d', 0.95)],
-        { pitch: 0.66, yaw0: -0.3, fill: 0.78, colors: [['#17171f', 'Graphite'], ['#e8e8ee', 'Blanc'], [P.c1, 'Rose'], [P.c2, 'Violet']] });
+      const cap = (g, col, gloss) => part(g, col, { gloss, tex: legends, lift: 0.72 });
+      return finish([part(kase, '#17171f', { main: 1, gloss: 0.5 }), part(pcb, '#0f3d2e', { gloss: 0.45, inner: true, lift: 0.14 }), part(plate, '#7f8693', { gloss: 0.8, inner: true, lift: 0.3 }),
+        part(sw, '#1d1d26', { gloss: 0.55, inner: true, lift: 0.46 }), part(stem, '#ff4d5e', { gloss: 0.6, inner: true, lift: 0.46 }),
+        cap(G.a, '#2a2a38', 0.35), cap(G.m, P.c2, 0.35), cap(G.c, P.c1, 0.35), cap(G.e, '#ffc83d', 0.95)],
+        { pitch: 0.66, yaw0: -0.3, fill: 0.78, explode: true, colors: [['#17171f', 'Graphite'], ['#e8e8ee', 'Blanc'], [P.c1, 'Rose'], [P.c2, 'Violet']] });
     },
     stickers() {
       const defs = [
@@ -435,21 +447,190 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
       });
       return finish([part(top, '#101018', { gloss: 0.15, tex }), part(mouse, '#1b1b25', { gloss: 0.7 }), part(wheel, P.c2, { gloss: 0.6 })], { pitch: 0.75, yaw0: -0.2, fill: 0.8 });
     },
+    parcel(P, city, id, items) {
+      const W = 1.6, D = 1.1, H = 0.72, T = 0.03, open = Math.PI / 2 + 0.5, ink = 'rgba(58,34,12,.88)';
+      const fb = geo(), lr = geo(), tape = geo(), fl = [geo(), geo(), geo(), geo()];
+      const front = texOf(1024, 544, (x) => {
+        x.fillStyle = ink;
+        x.font = sans(900, 104);
+        x.fillText('codashop', 300, 230);
+        x.font = mono(600, 30);
+        x.fillText('le merch des devs', 300, 310);
+        x.fillText('↑ ce côté vers le haut ↑', 300, 470);
+        x.save();
+        x.translate(790, 262);
+        x.rotate(-0.05);
+        x.fillStyle = '#f7f4ec';
+        x.beginPath();
+        x.roundRect(-190, -170, 380, 340, 14);
+        x.fill();
+        x.fillStyle = '#16161c';
+        x.textAlign = 'left';
+        x.font = mono(700, 26);
+        x.fillText('DE  us-east-1', -160, -125);
+        x.fillText(`À   ${city}`, -160, -82);
+        for (let bx = -160; bx < 150;) { const bw = 2 + Math.floor(Math.random() * 5); x.fillRect(bx, -40, bw, 120); bx += bw + 2 + Math.floor(Math.random() * 5); }
+        x.font = mono(800, 32);
+        x.fillText(id, -160, 125);
+        x.restore();
+      });
+      const side = texOf(704, 544, (x, w) => {
+        x.fillStyle = ink;
+        x.font = sans(900, 130);
+        x.fillText('↑↑', w / 2, 150);
+        x.font = mono(800, 64);
+        x.fillText('FRAGILE', w / 2, 300);
+        x.font = mono(600, 28);
+        x.fillText('contient du code de prod', w / 2, 380);
+        x.fillText('ne pas déployer le vendredi', w / 2, 425);
+      });
+      const tapeT = texOf(1024, 128, (x, w, h) => {
+        x.fillStyle = 'rgba(11,11,16,.82)';
+        x.font = mono(800, 46);
+        for (let k = 0; k < 4; k++) x.fillText('codashop ✦', 128 + k * 256, h / 2 + 3);
+      });
+      rbox(fb, [W, T, D], 0.01, [0, T / 2, 0], {}, 1);
+      rbox(fb, [W, H, T], 0.01, [0, H / 2, D / 2 - T / 2], { pz: [0, 0, 1, 1] }, 1);
+      rbox(fb, [W, H, T], 0.01, [0, H / 2, -D / 2 + T / 2], { nz: [0, 0, 1, 1] }, 1);
+      for (const s of [1, -1]) rbox(lr, [T, H, D - 2 * T], 0.01, [s * (W / 2 - T / 2), H / 2, 0], s > 0 ? { px: [0, 0, 1, 1] } : { nx: [0, 0, 1, 1] }, 1);
+      rbox(fl[0], [D / 2, T, D - 0.04], 0.01, [W / 2 - D / 4, H + T / 2, 0], {}, 1);
+      rbox(fl[1], [D / 2, T, D - 0.04], 0.01, [-W / 2 + D / 4, H + T / 2, 0], {}, 1);
+      rbox(fl[2], [W - 0.04, T, D / 2], 0.01, [0, H + 1.5 * T, D / 4], {}, 1);
+      rbox(fl[3], [W - 0.04, T, D / 2], 0.01, [0, H + 1.5 * T, -D / 4], {}, 1);
+      rbox(tape, [W + 0.02, 0.01, 0.26], 0.004, [0, H + 2 * T + 0.005, 0], { py: [0, 0, 1, 1] }, 1);
+      const at = (v, now, a, b) => { const s = clamp(((now - v.t0) / 1000 - a) / (b - a), 0, 1); return s * s * (3 - 2 * s); };
+      const hinge = (x, y, z, r) => mul(trans(x, y, z), mul(r, trans(-x, -y, -z)));
+      const flap = (g, mat) => part(g, P.c1, { gloss: 0.12, mat });
+      const k = items.length, sc = [0.44, 0.44, 0.36, 0.3, 0.3][k];
+      const cells = k === 1 ? [[0, 0]] : k === 2 ? [[-0.38, 0], [0.38, 0]] : [[-0.38, -0.2], [0.38, -0.2], [-0.38, 0.2], [0.38, 0.2]];
+      return finish([
+        part(fb, P.c1, { gloss: 0.12, tex: front }), part(lr, P.c1, { gloss: 0.12, tex: side }),
+        flap(fl[0], (v, now) => hinge(W / 2, H, 0, rotZ(-open * (1 - at(v, now, 0.8, 1.3))))),
+        flap(fl[1], (v, now) => hinge(-W / 2, H, 0, rotZ(open * (1 - at(v, now, 0.8, 1.3))))),
+        flap(fl[2], (v, now) => hinge(0, H + T, D / 2, rotX(open * (1 - at(v, now, 1.2, 1.75))))),
+        flap(fl[3], (v, now) => hinge(0, H + T, -D / 2, rotX(-open * (1 - at(v, now, 1.2, 1.75))))),
+        part(tape, '#c6ff3d', { gloss: 0.7, tex: tapeT, mat: (v, now) => { const s = at(v, now, 1.85, 2.2); return s ? sc3(s, 1, 1) : sc3(0, 0, 0); } }),
+      ], { pitch: 1.02, yaw0: -0.5, fill: 1.12, spin: 0.5, subs: items.map((s, i) => [s, mul(trans(cells[i][0], T - sc * s.bot, cells[i][1]), mul(rotY(i % 2 ? 0.3 : -0.25), sc3(sc, sc, sc)))]) });
+    },
+    infra(P) {
+      const d = P.d, az = d.az || 'us-east-1a', lime = '#c6ff3d', cyan = '#00d4ff', lilac = '#b9a6ff';
+      const plate = geo(), srv = geo(), sg = geo(), igw = geo(), net = geo(), T = [geo(), geo(), geo(), geo()];
+      const vpcT = texOf(1024, 676, (x, w, h) => {
+        const X = (v) => ((v + 2.2) / 4.4) * w, Z = (v) => ((v + 1.45) / 2.9) * h;
+        x.strokeStyle = 'rgba(255,255,255,.06)';
+        x.lineWidth = 2;
+        for (let k = 0; k <= w; k += 32) x.strokeRect(k, -2, 0, h + 4);
+        for (let k = 0; k <= h; k += 32) x.strokeRect(-2, k, w + 4, 0);
+        x.setLineDash([16, 12]);
+        x.lineWidth = 4;
+        x.strokeStyle = 'rgba(255,255,255,.4)';
+        for (const a of [-1.96, 0.06]) x.strokeRect(X(a), Z(-1.27), X(1.9) - X(0), Z(1.27) - Z(-1.27));
+        x.textAlign = 'left';
+        x.fillStyle = 'rgba(255,255,255,.8)';
+        x.font = mono(700, 24);
+        x.fillText(`AZ 1 · ${az}`, X(-1.9), Z(1.37));
+        x.fillText('AZ 2', X(0.12), Z(1.37));
+        x.fillStyle = lime;
+        x.fillText('VPC codashop · 10.10.0.0/16', X(-2.1), Z(-1.37));
+      });
+      const tile = (name, cidr, note, ink) => texOf(512, 272, (x, w, h) => {
+        x.textAlign = 'left';
+        x.fillStyle = ink;
+        x.font = mono(800, 46);
+        x.fillText(name, 26, 54);
+        x.font = mono(700, 38);
+        x.fillText(cidr, 26, 110);
+        x.globalAlpha = 0.8;
+        x.font = mono(600, 27);
+        x.fillText(note, 26, h - 36);
+      });
+      const ec2T = texOf(512, 512, (x, w) => {
+        x.textAlign = 'left';
+        x.fillStyle = 'rgba(255,255,255,.09)';
+        for (let k = 0; k < 6; k++) x.fillRect(28, 28 + k * 14, 220, 6);
+        x.fillStyle = '#28c840';
+        for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(430 + k * 24, 42, 8, 0, 7); x.fill(); }
+        x.fillStyle = '#f4f4f8';
+        x.font = mono(800, 36);
+        x.fillText(d.type || 'EC2', 28, 168);
+        x.font = mono(600, 23);
+        x.fillText(d.id || '', 28, 214);
+        x.fillStyle = lime;
+        x.font = mono(700, 22);
+        x.fillText('nginx + php-fpm', 28, 262);
+        x.textAlign = 'center';
+        x.fillStyle = '#f4f4f8';
+        x.font = sans(900, 84);
+        x.fillText('EC2', w / 2, 400);
+        x.fillStyle = lime;
+        x.font = mono(600, 26);
+        x.fillText(az, w / 2, 466);
+      });
+      const igwT = texOf(352, 68, (x, w, h) => { x.fillStyle = '#0b0b10'; x.font = mono(800, 44); x.fillText('IGW', w / 2, h / 2 + 3); });
+      const netT = texOf(1024, 512, (x, w, h) => {
+        x.strokeStyle = 'rgba(0,212,255,.5)';
+        x.lineWidth = 3;
+        for (let k = 1; k < 8; k++) x.strokeRect(-2, (k * h) / 8, w + 4, 0);
+        for (let k = 0; k < 16; k++) x.strokeRect((k * w) / 16, -2, 0, h + 4);
+        x.fillStyle = '#f4f4f8';
+        x.font = mono(800, 58);
+        x.fillText('Internet', w / 2, h / 2);
+      });
+      rbox(plate, [4.4, 0.12, 2.9], 0.05, [0, 0.06, 0], { py: [0, 0, 1, 1] }, 2);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], k) => rbox(T[k], [1.7, 0.08, 0.9], 0.03, [sx, 0.16, sz * 0.65], { py: [0, 0, 1, 1] }, 2));
+      rbox(srv, [0.62, 0.36, 0.46], 0.03, [-0.62, 0.38, -0.65], { pz: [0, 0, 1, 0.58], py: [0, 0.6, 1, 1] }, 2);
+      const [x0, x1, y0, y1, z0, z1] = [-1, -0.24, 0.21, 0.66, -0.95, -0.35], C = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+      [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => tube(sg, [C[a], C[b]], 0.008, 6));
+      for (const s of [-1, 1]) rbox(igw, [0.1, 0.5, 0.1], 0.02, [s * 0.28, 0.37, -1.42], {}, 1);
+      rbox(igw, [0.72, 0.14, 0.14], 0.03, [0, 0.69, -1.42], { pz: [0, 0, 1, 1], nz: [0, 0, 1, 1] }, 1);
+      lathe(net, Array.from({ length: 17 }, (_, k) => [Math.sin((k / 16) * Math.PI) * 0.3, -Math.cos((k / 16) * Math.PI) * 0.3]), 40, [0, 0.62, -2.3], [1, 1, 1], true);
+      const path = [[0, 0.62, -2.3], [0, 0.42, -1.42], [-0.62, 0.42, -1.05], [-0.62, 0.38, -0.7]];
+      const seg = path.slice(1).map((p, k) => Math.hypot(...sub(p, path[k]))), tot = seg.reduce((a, b) => a + b);
+      const along = (s) => { let r = s * tot, k = 0; while (k < seg.length - 1 && r > seg[k]) r -= seg[k++]; const f = Math.min(1, r / seg[k]); return path[k].map((c, j) => c + (path[k + 1][j] - c) * f); };
+      const pkt = (col, k, back) => {
+        const g = geo();
+        rbox(g, [0.07, 0.07, 0.07], 0.018, [0, 0, 0], {}, 1);
+        return part(g, col, { gloss: 0.6, mat: (v, now) => { const s = (now / 2600 + k / 3 + (back ? 0.17 : 0)) % 1; return trans(...along(back ? 1 - s : s)); } });
+      };
+      return finish([
+        part(plate, '#141420', { gloss: 0.35, tex: vpcT }),
+        part(T[0], '#1d2a0b', { gloss: 0.3, tex: tile('public', '10.10.0.0/24', 'route 0.0.0.0/0 → IGW', lime) }),
+        part(T[1], '#1d2a0b', { gloss: 0.3, tex: tile('public', '10.10.1.0/24', 'route 0.0.0.0/0 → IGW', lime) }),
+        part(T[2], '#1c1640', { gloss: 0.3, tex: tile('privé', '10.10.10.0/24', 'pas de route Internet', lilac) }),
+        part(T[3], '#1c1640', { gloss: 0.3, tex: tile('privé', '10.10.11.0/24', 'pas de route Internet', lilac) }),
+        part(srv, '#262636', { gloss: 0.6, tex: ec2T }), part(sg, cyan, { gloss: 0.3 }), part(igw, lime, { gloss: 0.5, tex: igwT }), part(net, '#1a1838', { gloss: 0.4, tex: netT }),
+        pkt(lime, 0), pkt(lime, 1), pkt(lime, 2), pkt(cyan, 0, true), pkt(cyan, 1, true), pkt(cyan, 2, true),
+      ], { pitch: 0.62, yaw0: 0.4, fill: 0.72, spin: 0.12 });
+    },
   };
   const cache = {};
   const model = (name, P) => (cache[name] ||= MAKERS[name](P));
 
   const bindAttr = (b, k, size) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(k, size, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(k); };
+  const draw = (q, v, PV, M, R) => {
+    gl.uniformMatrix4fv(shp.u.uMvp, false, mul(PV, M));
+    gl.uniformMatrix4fv(shp.u.uM, false, M);
+    gl.uniformMatrix3fv(shp.u.uNm, false, new Float32Array([R[0], R[1], R[2], R[4], R[5], R[6], R[8], R[9], R[10]]));
+    bindAttr(q.p, 0, 3);
+    bindAttr(q.n, 1, 3);
+    bindAttr(q.u, 2, 2);
+    gl.uniform3fv(shp.u.uCol, q.main && v.color ? v.color.map((c) => c * q.main) : q.col);
+    gl.uniform1f(shp.u.uGloss, q.gloss);
+    gl.uniform1f(shp.u.uTex, q.tex ? 1 : 0);
+    if (q.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.tex); }
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.i);
+    gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_SHORT, 0);
+  };
   const render = (v) => {
     const w = v.cv.width, h = v.cv.height;
     if (!w || !h) return;
-    const m = model(v.name, v.P);
+    const m = model(v.name, v.P), ex = v.ex || 0, now = performance.now();
     if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const half = Math.atan(Math.tan(0.25) * Math.min(1, w / h)), dist = (m.fill / Math.sin(half)) * v.zoom;
-    const PV = mul(persp(0.5, w / h, 0.1, 40), trans(0, 0, -dist)), W = rotX(clamp(m.pitch + v.pitch, -0.05, 1.3));
+    const half = Math.atan(Math.tan(0.25) * Math.min(1, w / h)), dist = (m.fill / Math.sin(half)) * v.zoom * (1 + 0.25 * ex);
+    const PV = mul(persp(0.5, w / h, 0.1, 40), trans(0, -0.14 * ex, -dist)), W = rotX(clamp(m.pitch + v.pitch - 0.22 * ex, -0.05, 1.3));
 
     gl.useProgram(sdw.p);
     gl.disable(gl.DEPTH_TEST);
@@ -465,23 +646,16 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
 
     const R = mul(W, rotY(m.yaw0 + v.yaw)), M = mul(R, m.base);
     gl.useProgram(shp.p);
-    gl.uniformMatrix4fv(shp.u.uMvp, false, mul(PV, M));
-    gl.uniformMatrix4fv(shp.u.uM, false, M);
-    gl.uniformMatrix3fv(shp.u.uNm, false, new Float32Array([R[0], R[1], R[2], R[4], R[5], R[6], R[8], R[9], R[10]]));
     gl.uniform3f(shp.u.uEye, 0, 0, dist);
+    gl.uniform3f(shp.u.uL, 0.45 + v.lx * 1.1, 0.85 - v.ly * 0.7, 0.65);
     gl.uniform3fv(shp.u.uRim, rgb(v.P.c2));
     gl.uniform1i(shp.u.uS, 0);
     for (const q of m.parts) {
-      bindAttr(q.p, 0, 3);
-      bindAttr(q.n, 1, 3);
-      bindAttr(q.u, 2, 2);
-      gl.uniform3fv(shp.u.uCol, q.main && v.color ? v.color.map((c) => c * q.main) : q.col);
-      gl.uniform1f(shp.u.uGloss, q.gloss);
-      gl.uniform1f(shp.u.uTex, q.tex ? 1 : 0);
-      if (q.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, q.tex); }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.i);
-      gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_SHORT, 0);
+      if (q.inner && ex < 0.01) continue;
+      const pm = q.mat && q.mat(v, now);
+      draw(q, v, PV, pm ? mul(M, pm) : M, pm ? mul(R, pm) : R);
     }
+    for (const [s, mat] of m.subs || []) for (const q of s.parts) if (!q.inner) draw(q, v, PV, mul(M, mul(mat, s.base)), mul(R, mat));
     v.x.clearRect(0, 0, w, h);
     v.x.drawImage(glc, 0, 0);
   };
@@ -500,8 +674,12 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         v.yaw += v.vy * dt;
         v.vy *= Math.exp(-3 * dt);
         if (Math.abs(v.vy) < 0.05) v.vy = 0;
-        if (!reduce && t > v.hold) v.yaw += dt * 0.45;
+        if (!reduce && t > v.hold) v.yaw += dt * (model(v.name, v.P).spin ?? 0.45);
       }
+      const k = reduce ? 1 : Math.min(1, dt * 6);
+      v.ex += (v.exT - v.ex) * k;
+      v.lx += (v.tx - v.lx) * k;
+      v.ly += (v.ty - v.ly) * k;
       render(v);
       if (!reduce || v.drag || v.vy) more = true;
     }
@@ -513,11 +691,14 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     if (w !== v.cv.width || h !== v.cv.height) { v.cv.width = w; v.cv.height = h; }
   };
   const mk = (cv, name, P) => {
-    const v = { cv, x: cv.getContext('2d'), name, P, yaw: 0, pitch: 0, zoom: 1, vy: 0, drag: null, hold: 0, color: null, vis: false, tap: null };
+    const v = { cv, x: cv.getContext('2d'), name, P, yaw: 0, pitch: 0, zoom: 1, vy: 0, drag: null, hold: 0, color: null, vis: false, tap: null, ex: 0, exT: 0, lx: 0, ly: 0, tx: 0, ty: 0 };
     new ResizeObserver(() => { fit(v); kick(); }).observe(cv);
     cv.addEventListener('pointerdown', (e) => { v.drag = { x: e.clientX, y: e.clientY, t: performance.now(), d: 0 }; v.vy = 0; cv.setPointerCapture(e.pointerId); kick(); });
     cv.addEventListener('pointermove', (e) => {
-      const g = v.drag;
+      const g = v.drag, b = cv.getBoundingClientRect();
+      v.tx = clamp(((e.clientX - b.left) / b.width) * 2 - 1, -1, 1);
+      v.ty = clamp(((e.clientY - b.top) / b.height) * 2 - 1, -1, 1);
+      kick();
       if (!g) return;
       const dx = e.clientX - g.x, dy = e.clientY - g.y, now = performance.now();
       v.yaw += dx * 0.012;
@@ -537,15 +718,19 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
+    cv.addEventListener('pointerleave', () => { v.tx = v.ty = 0; kick(); });
     views.push(v);
     return v;
   };
 
   const big = mk(dlg.querySelector('.v3-cv'), null, null);
-  const title = dlg.querySelector('#v3-title'), price = dlg.querySelector('.v3-price'), addB = dlg.querySelector('.v3-add'), sw = dlg.querySelector('.v3-sw');
+  const title = dlg.querySelector('#v3-title'), price = dlg.querySelector('.v3-price'), addB = dlg.querySelector('.v3-add'), sw = dlg.querySelector('.v3-sw'), exB = dlg.querySelector('.v3-ex');
   const show = (v, card) => {
     const m = model(v.name, v.P);
-    Object.assign(big, { name: v.name, P: v.P, yaw: v.yaw, pitch: 0, zoom: 1, vy: 0, color: null, vis: true, hold: 0 });
+    Object.assign(big, { name: v.name, P: v.P, yaw: v.yaw, pitch: 0, zoom: 1, vy: 0, color: null, vis: true, hold: 0, ex: 0, exT: 0 });
+    exB.hidden = !m.explode;
+    exB.setAttribute('aria-pressed', 'false');
+    exB.textContent = 'Vue éclatée';
     title.textContent = card.querySelector('h3').textContent;
     price.textContent = card.querySelector('.price').textContent;
     addB.dataset.i = card.querySelector('.add').dataset.i;
@@ -572,6 +757,13 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     big.cv.focus();
     kick();
   };
+  exB.addEventListener('click', () => {
+    big.exT = big.exT ? 0 : 1;
+    exB.setAttribute('aria-pressed', String(!!big.exT));
+    exB.textContent = big.exT ? 'Remonter' : 'Vue éclatée';
+    big.hold = performance.now() + 1200;
+    kick();
+  });
   dlg.addEventListener('close', () => { big.vis = false; kick(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   addB.addEventListener('click', () => setTimeout(() => dlg.close(), 60));
@@ -587,6 +779,30 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     kick();
   });
 
+  const cards = [];
+  const free = (o) => o.parts.forEach((q) => { [q.p, q.n, q.u, q.i].forEach((b) => gl.deleteBuffer(b)); if (q.tex) gl.deleteTexture(q.tex); });
+  const pack = ({ ids, city, id }) => new Promise((done) => {
+    if (cache.parcel) free(cache.parcel);
+    const P = { c1: '#c4935c', c2: '#7c5cff' }, items = ids.map((i) => cards.find((c) => c.id === i)).filter(Boolean).slice(0, 4).map((c) => model(c.name, c.P));
+    cache.parcel = MAKERS.parcel(P, city, id, items);
+    Object.assign(big, { name: 'parcel', P, yaw: 0, pitch: 0, zoom: 1, vy: 0, color: null, vis: true, hold: 0, ex: 0, exT: 0, t0: performance.now() });
+    title.textContent = 'On emballe ta commande…';
+    big.cv.setAttribute('aria-label', `Animation : ta commande part dans un carton CodaShop vers ${city}.`);
+    dlg.style.setProperty('--c1', P.c1);
+    dlg.style.setProperty('--c2', P.c2);
+    dlg.classList.add('packing');
+    dlg.showModal();
+    fit(big);
+    kick();
+    const tm = [setTimeout(() => { title.textContent = `Scotché ✓ direction ${city}`; }, 2200), setTimeout(() => dlg.classList.add('away'), 2700), setTimeout(() => dlg.close(), 3350)];
+    dlg.addEventListener('close', () => { tm.forEach(clearTimeout); dlg.classList.remove('packing', 'away'); done(); }, { once: true });
+  });
+  document.addEventListener('coda:pack', (e) => {
+    if (reduce || dlg.open) return;
+    e.preventDefault();
+    e.detail.done = pack(e.detail);
+  });
+
   spots.forEach((s) => {
     if (!MAKERS[s.dataset.model]) return;
     const cs = getComputedStyle(s), card = s.closest('.card'), btn = card.querySelector('.view3d'), cv = document.createElement('canvas');
@@ -595,9 +811,18 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     s.append(cv);
     const v = mk(cv, s.dataset.model, { c1: cs.getPropertyValue('--c1').trim(), c2: cs.getPropertyValue('--c2').trim() });
     v.tap = () => show(v, card);
+    v.id = card.querySelector('.add').dataset.i;
+    cards.push(v);
     btn.hidden = false;
     btn.addEventListener('click', () => show(v, card));
     s.classList.add('has3d');
     new IntersectionObserver(([en]) => { v.vis = en.isIntersecting; kick(); }).observe(cv);
   });
+
+  const i3 = document.querySelector('.i3d');
+  if (i3) {
+    const v = mk(i3, 'infra', { c1: '#c6ff3d', c2: '#7c5cff', d: i3.dataset });
+    i3.hidden = false;
+    new IntersectionObserver(([en]) => { v.vis = en.isIntersecting; kick(); }).observe(i3);
+  }
 })();
