@@ -2,6 +2,7 @@
 set -euxo pipefail
 dnf install -y nginx php-fpm
 echo '${student}' > /etc/codashop-student
-echo '${site}' | base64 -d | gunzip > /usr/share/nginx/html/index.php
+echo '${version}' > /etc/codashop-version
+aws s3 cp --recursive --only-show-errors --region ${region} s3://${bucket}/ /usr/share/nginx/html/
 rm -f /usr/share/nginx/html/index.html
 systemctl enable --now php-fpm nginx
