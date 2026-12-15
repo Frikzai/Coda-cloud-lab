@@ -212,9 +212,21 @@ code{font-family:var(--mono);font-size:.9em;color:var(--fg);background:rgba(255,
 .play:hover{color:var(--lime);border-color:rgba(198,255,61,.4);transform:rotate(-12deg)}
 .play .ico{width:18px;height:18px}
 html:not(.js) .play{display:none}
-.arcade{margin:auto;width:min(880px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--bg2);color:var(--fg);box-shadow:0 40px 120px -20px rgba(0,0,0,.85);overflow:auto}
-.arcade::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(6px)}
-.arcade[open]{animation:palIn .35s var(--ease)}
+.arcade,.viewer{margin:auto;width:min(880px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--line);border-radius:22px;background:var(--bg2);color:var(--fg);box-shadow:0 40px 120px -20px rgba(0,0,0,.85);overflow:auto}
+.arcade::backdrop,.viewer::backdrop{background:rgba(0,0,0,.7);backdrop-filter:blur(6px)}
+.arcade[open],.viewer[open]{animation:palIn .35s var(--ease)}
+.m3d{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y}
+.m3d:active,.v3-cv:active{cursor:grabbing}
+.has3d .glyph{display:none}
+.viewer{width:min(760px,calc(100% - 24px))}
+.v3-cv{display:block;width:100%;aspect-ratio:4/3;max-height:calc(100svh - 210px);border-radius:16px;cursor:grab;touch-action:none;background:radial-gradient(circle at 25% 20%,color-mix(in oklab,var(--c1) 55%,transparent),transparent 60%),radial-gradient(circle at 85% 90%,color-mix(in oklab,var(--c2) 45%,transparent),transparent 55%),#11111b}
+.v3-hint{margin-top:10px;font:500 .75rem/1.4 var(--mono);color:var(--muted)}
+.v3-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:12px}
+.v3-sw{display:flex;gap:8px}
+.v3-sw button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer}
+.v3-sw button[aria-pressed=true]{border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,255,61,.25)}
+.v3-price{margin-left:auto;font:700 1.1rem/1 var(--mono)}
+.v3-add{padding:12px 20px}
 .a-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .a-head b{flex:1;font-size:1.1rem;letter-spacing:-.02em}
 .a-mute{font:600 .75rem/1 var(--mono);padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--muted);cursor:pointer}

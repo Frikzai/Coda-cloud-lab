@@ -58,22 +58,22 @@ if (isset($_GET['api'])) {
 $catalog = json_decode(<<<'JSON'
 {
   "products": [
-    {"name": "Hoodie « Deploy Friday »", "tag": "Textile", "price": 59, "glyph": "{ }", "c1": "#7c5cff", "c2": "#00d4ff",
+    {"name": "Hoodie « Deploy Friday »", "tag": "Textile", "price": 59, "glyph": "{ }", "model": "hoodie", "c1": "#7c5cff", "c2": "#00d4ff",
      "desc": "Coton bio épais, poche kangourou taille clavier 60 % et « it works on my machine » brodé dans le dos.",
      "specs": ["Coton bio 350 g/m²", "XS → XXL", "Broderie dos"]},
-    {"name": "Mug « Shebang »", "tag": "Maison", "price": 18, "glyph": "#!", "c1": "#c6ff3d", "c2": "#00d4ff",
+    {"name": "Mug « Shebang »", "tag": "Maison", "price": 18, "glyph": "#!", "model": "mug", "c1": "#c6ff3d", "c2": "#00d4ff",
      "desc": "330 ml de café chaud : de quoi tenir tout un terraform apply, et même le destroy.",
      "specs": ["Céramique 330 ml", "Lave-vaisselle", "#!/bin/bash"]},
-    {"name": "Clavier 65 % « Root »", "tag": "Setup", "price": 129, "glyph": "~/", "c1": "#ff4fd8", "c2": "#7c5cff",
+    {"name": "Clavier 65 % « Root »", "tag": "Setup", "price": 129, "glyph": "~/", "model": "keyboard", "c1": "#ff4fd8", "c2": "#7c5cff",
      "desc": "Switchs tactiles, keycaps PBT et une touche Échap dorée pour quitter vim avec classe.",
      "specs": ["Switchs tactiles", "Keycaps PBT", "USB-C"]},
-    {"name": "Stickers « Cloud Native » ×12", "tag": "Goodies", "price": 9, "glyph": "λ", "c1": "#00d4ff", "c2": "#c6ff3d",
+    {"name": "Stickers « Cloud Native » ×12", "tag": "Goodies", "price": 9, "glyph": "λ", "model": "stickers", "c1": "#00d4ff", "c2": "#c6ff3d",
      "desc": "VPC, IGW, IMDSv2, subnet privé : douze stickers pour refaire ton schéma d’archi sur ton laptop.",
      "specs": ["Vinyle mat", "Waterproof", "12 designs"]},
-    {"name": "Casquette « 404 »", "tag": "Textile", "price": 29, "glyph": "404", "c1": "#ff8a3d", "c2": "#ff4fd8",
+    {"name": "Casquette « 404 »", "tag": "Textile", "price": 29, "glyph": "404", "model": "cap", "c1": "#ff8a3d", "c2": "#ff4fd8",
      "desc": "Introuvable ailleurs. Brodée, réglable et garantie sans single point of failure.",
      "specs": ["Coton twill", "Taille unique", "Brodée"]},
-    {"name": "Tapis XXL « apply »", "tag": "Setup", "price": 35, "glyph": "$_", "c1": "#7c5cff", "c2": "#ff4fd8",
+    {"name": "Tapis XXL « apply »", "tag": "Setup", "price": 35, "glyph": "$_", "model": "mat", "c1": "#7c5cff", "c2": "#ff4fd8",
      "desc": "90 × 40 cm de calme pour ton setup, avec la cheat sheet Terraform imprimée dans le coin.",
      "specs": ["90 × 40 cm", "Antidérapant", "Cheat sheet"]}
   ],
@@ -133,6 +133,7 @@ $facts = [
 <link rel="stylesheet" href="assets/style.css?v=<?= e($version) ?>">
 <script src="assets/app.js?v=<?= e($version) ?>" defer></script>
 <script src="assets/game.js?v=<?= e($version) ?>" defer></script>
+<script src="assets/merch3d.js?v=<?= e($version) ?>" defer></script>
 </head>
 <body>
 <div class="opener" aria-hidden="true">
@@ -224,7 +225,7 @@ $facts = [
           <article class="card">
             <div class="flip">
               <div class="face front">
-                <div class="visual" style="--c1:<?= $p['c1'] ?>;--c2:<?= $p['c2'] ?>">
+                <div class="visual" data-model="<?= e($p['model']) ?>" style="--c1:<?= $p['c1'] ?>;--c2:<?= $p['c2'] ?>">
                   <span class="tag"><?= e($p['tag']) ?></span>
                   <span class="glyph" aria-hidden="true"><?= e($p['glyph']) ?></span>
                 </div>
@@ -234,6 +235,9 @@ $facts = [
                     <p class="price"><?= number_format($p['price'], 2, ',', ' ') ?>&nbsp;€</p>
                   </div>
                   <div class="acts">
+                    <button class="ibtn view3d" type="button" aria-haspopup="dialog" aria-label="Aperçu 3D : <?= e($p['name']) ?>" hidden>
+                      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+                    </button>
                     <button class="ibtn info" type="button" aria-label="Détails : <?= e($p['name']) ?>">
                       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6M12 7h.01"/><circle cx="12" cy="12" r="9"/></svg>
                     </button>
@@ -406,6 +410,20 @@ $facts = [
 <dialog class="pal" aria-label="Palette de commandes">
   <input class="pal-in" type="text" role="combobox" aria-controls="pal-list" aria-expanded="true" aria-label="Rechercher une action" placeholder="Produit, section ou commande…" autocomplete="off">
   <ul class="pal-list" id="pal-list" role="listbox"></ul>
+</dialog>
+
+<dialog class="viewer" aria-labelledby="v3-title">
+  <div class="a-head">
+    <b id="v3-title">Aperçu 3D</b>
+    <form method="dialog"><button class="a-x" aria-label="Fermer l’aperçu">×</button></form>
+  </div>
+  <canvas class="v3-cv" tabindex="0" role="img"></canvas>
+  <p class="v3-hint">Glisse pour tourner · molette ou +/− pour zoomer</p>
+  <div class="v3-bar">
+    <div class="v3-sw" role="group" aria-label="Couleurs" hidden></div>
+    <p class="v3-price"></p>
+    <button class="btn btn-main add v3-add" type="button">Ajouter au panier</button>
+  </div>
 </dialog>
 
 <dialog class="arcade" aria-labelledby="a-title">
