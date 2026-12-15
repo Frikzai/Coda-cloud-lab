@@ -10,7 +10,8 @@
   const watch = (el, cb) => new IntersectionObserver(([en]) => cb(en.isIntersecting)).observe(el);
 
   const bar = $('.progress'), top = $('.top'), hero = $('.hero'), heroIn = $('.hero-in'), marquee = $('.marquee');
-  let lastY = scrollY, ticking = false, skewTimer;
+  const scene = $('.scene'), cam = $('.cam');
+  let lastY = scrollY, ticking = false, skewTimer, dz = 0;
   const onScroll = () => {
     const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
     bar.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
@@ -19,6 +20,8 @@
       if (y < innerHeight) {
         heroIn.style.transform = `translateY(${y * 0.35}px)`;
         heroIn.style.opacity = String(1 - y / innerHeight);
+        dz = y * 1.1;
+        scene.style.opacity = String(Math.max(0, 1 - (y / innerHeight) * 1.1));
       }
       marquee.style.setProperty('--skew', `${Math.max(-12, Math.min(12, (y - lastY) * 0.5))}deg`);
       clearTimeout(skewTimer);
@@ -29,6 +32,83 @@
   };
   addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();
+
+  const opener = $('.opener'), root = document.documentElement;
+  if (root.classList.contains('opening')) {
+    try { sessionStorage.setItem('codashop-intro', '1'); } catch {}
+    const finish = () => { root.classList.remove('opening'); opener.remove(); };
+    const skip = () => { if (!opener.isConnected || opener.classList.contains('skip')) return; opener.classList.add('skip'); setTimeout(finish, 450); };
+    ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach((t) => addEventListener(t, skip, { once: true, passive: true }));
+    setTimeout(() => opener.isConnected && finish(), 3400);
+  } else opener.remove();
+
+  if (!reduce) {
+    let tx = 0, ty = 0, cx = 0, cy = 0, cz = 0, hOn = false;
+    if (fine) hero.addEventListener('pointermove', (e) => { tx = (e.clientX / innerWidth) * 2 - 1; ty = (e.clientY / innerHeight) * 2 - 1; });
+    const sway = (now) => {
+      if (!fine) { tx = Math.sin(now / 3200) * 0.6; ty = Math.cos(now / 4100) * 0.4; }
+      cx += (tx - cx) * 0.05; cy += (ty - cy) * 0.05; cz += (dz - cz) * 0.15;
+      cam.style.transform = `translateZ(${cz.toFixed(1)}px) rotateX(${(-cy * 7).toFixed(2)}deg) rotateY(${(cx * 11).toFixed(2)}deg)`;
+      if (fine) heroIn.style.translate = `${(-cx * 12).toFixed(1)}px ${(-cy * 8).toFixed(1)}px`;
+      if (hOn) requestAnimationFrame(sway);
+    };
+    watch(hero, (v) => { const was = hOn; hOn = v; if (v && !was) requestAnimationFrame(sway); });
+  }
+
+  const voy = $('.voyage'), rtt = $('.v-rtt', voy);
+  let pinged = -1e9;
+  const ping = () => {
+    if (performance.now() - pinged < 4000) return;
+    pinged = performance.now();
+    const t0 = performance.now();
+    fetch('?api=health', { cache: 'no-store' }).then((r) => {
+      if (!r.ok) return;
+      rtt.lastChild.textContent = `${Math.round(performance.now() - t0)} ms`;
+      rtt.hidden = false;
+    }).catch(() => {});
+  };
+  if (reduce) watch(voy, (v) => v && ping());
+  else {
+    voy.classList.add('go');
+    const stick = $('.v-stick', voy), world = $('.v-world', voy), shots = $$('.shot', voy), tc = $('.v-tc b', voy);
+    const n = shots.length, GAP = 1100, sides = shots.map((s) => Number(s.style.getPropertyValue('--side')));
+    let cur = 0, sx = 0, vOn = false, last = -1;
+    const size = () => { sx = innerWidth * (innerWidth < 640 ? 0.03 : 0.16); stick.style.setProperty('--sx', `${sx}px`); };
+    size();
+    addEventListener('resize', size);
+    const film = () => {
+      const r = voy.getBoundingClientRect(), p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+      const pin = r.top <= 1 && r.bottom >= innerHeight - 1;
+      const u = p * (n - 1), k0 = Math.min(n - 2, Math.floor(u)), f0 = Math.min(1, Math.max(0, (u - k0 - 0.35) / 0.65));
+      cur += (k0 + f0 * f0 * (3 - 2 * f0) - cur) * 0.09;
+      const k = Math.min(n - 2, Math.floor(cur)), f = cur - k, ease = f * f * (3 - 2 * f);
+      const x = (sides[k] + (sides[k + 1] - sides[k]) * ease) * sx;
+      world.style.transform = `rotateY(${(Math.sin(cur * 1.7) * 4).toFixed(2)}deg) rotateX(${(Math.cos(cur * 1.3) * 2).toFixed(2)}deg) translate3d(${(-x).toFixed(1)}px,0,${(cur * GAP).toFixed(1)}px)`;
+      shots.forEach((s, i) => {
+        const d = cur - i;
+        s.style.opacity = Math.max(0, Math.min(1, d < 0 ? 1 + d / 1.6 : 1 - d / 0.3)).toFixed(3);
+        s.style.filter = d < -0.3 ? `blur(${Math.min(6, (-d - 0.3) * 4).toFixed(1)}px)` : '';
+      });
+      const now = Math.round(cur), secs = cur * 4;
+      if (now !== last) {
+        last = now;
+        shots.forEach((s, i) => s.classList.toggle('now', i === now));
+        if (now === n - 1) ping();
+      }
+      tc.textContent = `PLAN ${now + 1}/${n} · 00:00:${two(Math.floor(secs))}:${two(Math.floor((secs % 1) * 24))}`;
+      voy.classList.toggle('pin', pin);
+      root.classList.toggle('cine', pin);
+      stick.style.setProperty('--t', cur.toFixed(3));
+      stick.style.setProperty('--p', p.toFixed(4));
+      if (vOn) requestAnimationFrame(film);
+    };
+    watch(voy, (v) => {
+      const was = vOn;
+      vOn = v;
+      if (v && !was) requestAnimationFrame(film);
+      if (!v) { voy.classList.remove('pin'); root.classList.remove('cine'); }
+    });
+  }
 
   const counters = $$('[data-count]');
   if (!reduce) counters.forEach((el) => { el.textContent = '0'; });
@@ -414,6 +494,7 @@
     { label: 'Ouvrir le panier', hint: 'panier', run: () => openCart(true) },
     { label: 'Lancer les confettis', hint: 'fun', run: confetti },
     { label: 'Jouer à Astreinte (mini-jeu)', hint: 'jeu', run: () => $('.play').click() },
+    { label: 'Revoir l’intro', hint: 'cinéma', run: () => { try { sessionStorage.removeItem('codashop-intro'); } catch {} scrollTo(0, 0); location.reload(); } },
     { label: 'Voir le health check', hint: '?api=health', run: () => open('?api=health', '_blank', 'noopener') },
   ];
   const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();

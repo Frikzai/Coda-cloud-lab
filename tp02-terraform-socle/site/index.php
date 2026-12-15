@@ -129,12 +129,21 @@ $facts = [
 <meta name="description" content="CodaShop : hoodies, mugs et claviers pour les devs. Servi par une instance EC2 déployée en Terraform.">
 <meta name="theme-color" content="#07070c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c6ff3d'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2307070c'/%3E%3C/svg%3E">
-<script>document.documentElement.classList.add('js')</script>
+<script>(function(d){d.classList.add('js');try{if(!sessionStorage.getItem('codashop-intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('opening');setTimeout(function(){d.classList.remove('opening')},4500)}}catch(e){}})(document.documentElement)</script>
 <link rel="stylesheet" href="assets/style.css?v=<?= e($version) ?>">
 <script src="assets/app.js?v=<?= e($version) ?>" defer></script>
 <script src="assets/game.js?v=<?= e($version) ?>" defer></script>
 </head>
 <body>
+<div class="opener" aria-hidden="true">
+  <i class="o-seam"></i>
+  <div class="o-txt">
+    <p class="o-l1">Une instance EC2 présente</p>
+    <p class="o-logo"><i class="dot"></i>coda<b>shop</b></p>
+    <p class="o-l2"><?= e($ec2['az']) ?> · <?= e($ec2['type']) ?></p>
+  </div>
+  <span class="o-skip">clic ou touche pour passer</span>
+</div>
 <div class="progress" aria-hidden="true"></div>
 
 <header class="top">
@@ -163,6 +172,18 @@ $facts = [
   <section class="hero">
     <canvas class="gl" aria-hidden="true"></canvas>
     <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grid-bg"></div>
+    <div class="scene" aria-hidden="true">
+      <div class="cam">
+        <i class="cube" style="--x:7%;--y:18%;--z:-120px;--s:96px;--c:var(--violet);--t:26s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:84%;--y:14%;--z:-380px;--s:120px;--c:var(--cyan);--t:30s;--dir:reverse"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:88%;--y:62%;--z:120px;--s:74px;--c:var(--lime);--t:20s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:4%;--y:70%;--z:60px;--s:64px;--c:var(--pink);--t:18s;--dir:reverse"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:22%;--y:84%;--z:-520px;--s:140px;--c:var(--cyan);--t:34s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:66%;--y:86%;--z:-260px;--s:56px;--c:var(--violet);--t:16s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:30%;--y:8%;--z:-700px;--s:90px;--c:var(--lime);--t:28s;--dir:reverse"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+        <i class="cube" style="--x:58%;--y:6%;--z:-180px;--s:44px;--c:var(--pink);--t:14s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+      </div>
+    </div>
     <div class="hero-in wrap">
       <span class="chip reveal"><i class="dot"></i>En ligne · <?= e($ec2['az']) ?> · par <?= e($student) ?></span>
       <h1 class="title">
@@ -266,6 +287,60 @@ $facts = [
           <div class="metric reveal" style="--d:7"><span>Heure serveur (UTC)</span><b data-m="time">—</b></div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="voyage" id="voyage" aria-labelledby="v-title">
+    <div class="v-stick">
+      <div class="v-head">
+        <p class="kicker">Plan-séquence</p>
+        <h2 class="v-h" id="v-title">Le voyage d’une commande</h2>
+        <span class="v-hint" aria-hidden="true">défile pour suivre la requête ↓</span>
+      </div>
+      <i class="v-floor" aria-hidden="true"></i>
+      <div class="v-world">
+      <article class="shot" data-n="01" style="--i:0;--side:-1">
+        <p class="kicker">Plan 1 · Ton navigateur</p>
+        <h3>Tu cliques sur « Commander ».</h3>
+        <p>Ton navigateur envoie une requête HTTP à l’IP publique de l’instance, de l’autre côté de l’Atlantique.</p>
+        <code class="v-code">GET / HTTP/1.1</code>
+      </article>
+      <article class="shot" data-n="02" style="--i:1;--side:1">
+        <p class="kicker">Plan 2 · Internet Gateway</p>
+        <h3>La porte d’entrée du VPC.</h3>
+        <p>La requête entre dans le VPC 10.10.0.0/16 par son Internet Gateway.</p>
+        <code class="v-code">aws_internet_gateway.igw</code>
+      </article>
+      <article class="shot" data-n="03" style="--i:2;--side:-1">
+        <p class="kicker">Plan 3 · Table de routage</p>
+        <h3>0.0.0.0/0 → igw</h3>
+        <p>La route par défaut du sous-réseau public pointe vers la gateway : c’est elle qui rend ce sous-réseau public.</p>
+        <code class="v-code">aws_route_table.public</code>
+      </article>
+      <article class="shot" data-n="04" style="--i:3;--side:1">
+        <p class="kicker">Plan 4 · Security group</p>
+        <h3>Port 80 : on entre.</h3>
+        <p>Le pare-feu de l’instance accepte HTTP depuis partout, SSH seulement depuis l’IP d’admin. Le reste est refusé.</p>
+        <code class="v-code">tcp/80 ← 0.0.0.0/0 · ALLOW</code>
+      </article>
+      <article class="shot" data-n="05" style="--i:4;--side:-1">
+        <p class="kicker">Plan 5 · EC2 + nginx</p>
+        <h3>nginx décroche.</h3>
+        <p>Sur l’instance <?= e($ec2['type']) ?> en <?= e($ec2['az']) ?>, nginx reçoit la requête et passe la main à php-fpm.</p>
+        <code class="v-code">location ~ \.php$ → php-fpm</code>
+      </article>
+      <article class="shot" data-n="06" style="--i:5;--side:1">
+        <p class="kicker">Plan 6 · PHP</p>
+        <h3>La page est fabriquée, puis renvoyée.</h3>
+        <p>PHP demande l’identité de l’instance à IMDSv2, assemble cette page et la renvoie à ton navigateur.</p>
+        <p class="v-rtt" hidden>Aller-retour mesuré à l’instant : <b></b></p>
+        <code class="v-code">HTTP/1.1 200 OK</code>
+      </article>
+      </div>
+      <i class="cube v-pkt" aria-hidden="true" style="--s:44px;--c:var(--lime);--t:7s"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></i>
+      <i class="lb lb-t" aria-hidden="true"></i><i class="lb lb-b" aria-hidden="true"></i>
+      <p class="v-tc" aria-hidden="true"><i></i><b>PLAN 1/6</b></p>
+      <i class="v-bar" aria-hidden="true"></i>
     </div>
   </section>
 
