@@ -137,12 +137,16 @@ $facts = [
 </head>
 <body>
 <div class="opener" aria-hidden="true">
+  <i class="o-grain"></i>
   <i class="o-seam"></i>
+  <i class="o-flare"></i>
   <div class="o-txt">
-    <p class="o-l1">Une instance EC2 présente</p>
+    <p class="o-card" style="--d:.15s">Une instance <b>EC2</b> présente</p>
+    <p class="o-card" style="--d:1.2s">Une production <b>Terraform</b></p>
     <p class="o-logo"><i class="dot"></i>coda<b>shop</b></p>
     <p class="o-l2"><?= e($ec2['az']) ?> · <?= e($ec2['type']) ?></p>
   </div>
+  <p class="o-loc">Virginie du Nord · <?= e($ec2['az']) ?> · <time></time> UTC</p>
   <span class="o-skip">clic ou touche pour passer</span>
 </div>
 <div class="progress" aria-hidden="true"></div>

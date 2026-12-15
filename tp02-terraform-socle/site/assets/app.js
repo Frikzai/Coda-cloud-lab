@@ -34,12 +34,17 @@
   onScroll();
 
   const opener = $('.opener'), root = document.documentElement;
+  let roll = 0;
   if (root.classList.contains('opening')) {
     try { sessionStorage.setItem('codashop-intro', '1'); } catch {}
-    const finish = () => { root.classList.remove('opening'); opener.remove(); };
-    const skip = () => { if (!opener.isConnected || opener.classList.contains('skip')) return; opener.classList.add('skip'); setTimeout(finish, 450); };
+    $('.o-loc time', opener).textContent = new Date().toISOString().slice(11, 16);
+    const go = () => { if (root.classList.replace('opening', 'rolling')) roll = performance.now(); };
+    const finish = () => { root.classList.remove('opening', 'rolling'); opener.remove(); };
+    const skip = () => { if (!opener.isConnected || opener.classList.contains('skip')) return; opener.classList.add('skip'); go(); setTimeout(finish, 450); };
+    opener.addEventListener('animationend', (e) => { if (e.animationName === 'o-seam') go(); else if (e.animationName === 'o-out') finish(); });
     ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach((t) => addEventListener(t, skip, { once: true, passive: true }));
-    setTimeout(() => opener.isConnected && finish(), 3400);
+    setTimeout(go, Math.max(0, 3700 - performance.now()));
+    setTimeout(() => opener.isConnected && finish(), Math.max(500, 6400 - performance.now()));
   } else opener.remove();
 
   if (!reduce) {
@@ -48,7 +53,8 @@
     const sway = (now) => {
       if (!fine) { tx = Math.sin(now / 3200) * 0.6; ty = Math.cos(now / 4100) * 0.4; }
       cx += (tx - cx) * 0.05; cy += (ty - cy) * 0.05; cz += (dz - cz) * 0.15;
-      cam.style.transform = `translateZ(${cz.toFixed(1)}px) rotateX(${(-cy * 7).toFixed(2)}deg) rotateY(${(cx * 11).toFixed(2)}deg)`;
+      const push = roll ? (1 - Math.min(1, (now - roll) / 2600)) ** 3 : 0;
+      cam.style.transform = `translateZ(${(cz - push * 1900).toFixed(1)}px) rotateX(${(-cy * 7 + push * 16).toFixed(2)}deg) rotateY(${(cx * 11).toFixed(2)}deg) rotateZ(${(push * -9).toFixed(2)}deg)`;
       if (fine) heroIn.style.translate = `${(-cx * 12).toFixed(1)}px ${(-cy * 8).toFixed(1)}px`;
       if (hOn) requestAnimationFrame(sway);
     };
