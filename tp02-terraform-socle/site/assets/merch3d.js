@@ -557,11 +557,11 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         x.fillText(d.id || '', 28, 214);
         x.fillStyle = lime;
         x.font = mono(700, 22);
-        x.fillText('nginx + php-fpm', 28, 262);
+        x.fillText(d.kind === 'Fargate' ? 'apache + mod_php' : 'nginx + php-fpm', 28, 262);
         x.textAlign = 'center';
         x.fillStyle = '#f4f4f8';
         x.font = sans(900, 84);
-        x.fillText('EC2', w / 2, 400);
+        x.fillText(d.kind === 'Fargate' ? 'ECS' : 'EC2', w / 2, 400);
         x.fillStyle = lime;
         x.font = mono(600, 26);
         x.fillText(az, w / 2, 466);

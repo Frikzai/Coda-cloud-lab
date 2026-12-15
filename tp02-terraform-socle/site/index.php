@@ -23,6 +23,21 @@ function imds(string $path): string
     return $value === false ? 'inconnu' : $value;
 }
 
+function host(): array
+{
+    $uri = getenv('ECS_CONTAINER_METADATA_URI_V4');
+    if ($uri) {
+        $task = json_decode((string) @file_get_contents("$uri/task", false, stream_context_create(['http' => ['timeout' => 1]])), true) ?: [];
+        return [
+            'kind' => 'Fargate',
+            'id' => 'task-' . substr(basename((string) ($task['TaskARN'] ?? 'inconnue')), 0, 12),
+            'az' => (string) ($task['AvailabilityZone'] ?? 'inconnue'),
+            'type' => 'Fargate ' . ($task['Limits']['CPU'] ?? '?') . ' vCPU',
+        ];
+    }
+    return ['kind' => 'EC2', 'id' => imds('instance-id'), 'az' => imds('placement/availability-zone'), 'type' => imds('instance-type')];
+}
+
 function letters(string $text, int &$i, bool $hue = false): string
 {
     $words = [];
@@ -41,7 +56,8 @@ if (isset($_GET['api'])) {
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
     if ($_GET['api'] === 'health') {
-        echo json_encode(['status' => 'ok', 'instance' => imds('instance-id'), 'az' => imds('placement/availability-zone')]);
+        $h = host();
+        echo json_encode(['status' => 'ok', 'runtime' => $h['kind'], 'instance' => $h['id'], 'az' => $h['az']]);
         exit;
     }
     $mem = [];
@@ -85,15 +101,20 @@ JSON, true, 512, JSON_THROW_ON_ERROR);
 $products = $catalog['products'];
 $tags = array_values(array_unique(array_column($products, 'tag')));
 
-$ec2 = [
-    'id' => imds('instance-id'),
-    'az' => imds('placement/availability-zone'),
-    'type' => imds('instance-type'),
-];
+$ec2 = host();
+$fg = $ec2['kind'] === 'Fargate';
 $student = trim((string) @file_get_contents('/etc/codashop-student')) ?: 'toi';
 $version = substr(trim((string) @file_get_contents('/etc/codashop-version')), 0, 7) ?: 'dev';
 
-$term = [
+$term = $fg ? [
+    ['cmd', '$ terraform apply -var image=$REPO:v1'],
+    ['out', 'aws_ecs_service.web: Modifications complete after 2s'],
+    ['ok', 'Apply complete!'],
+    ['cmd', '$ curl -s $ECS_CONTAINER_METADATA_URI_V4/task | jq -r .TaskARN'],
+    ['out', $ec2['id']],
+    ['cmd', '$ apachectl -t'],
+    ['ok', 'Syntax OK'],
+] : [
     ['cmd', '$ terraform apply tfplan'],
     ['out', 'aws_instance.web: Creation complete after 13s'],
     ['ok', 'Apply complete!'],
@@ -112,10 +133,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 }
 
 $facts = [
-    ['Instance', $ec2['id']],
+    [$fg ? 'Tâche' : 'Instance', $ec2['id']],
     ['Zone', $ec2['az']],
     ['Type', $ec2['type']],
-    ['Métadonnées', 'IMDSv2 + jeton'],
+    ['Métadonnées', $fg ? 'ECS task metadata v4' : 'IMDSv2 + jeton'],
     ['Runtime', 'PHP ' . PHP_VERSION],
     ['Rendu serveur', number_format((hrtime(true) - $t0) / 1e6, 1, ',', ' ') . ' ms'],
 ];
@@ -126,7 +147,7 @@ $facts = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CodaShop · le merch des devs</title>
-<meta name="description" content="CodaShop : hoodies, mugs et claviers pour les devs. Servi par une instance EC2 déployée en Terraform.">
+<meta name="description" content="CodaShop : hoodies, mugs et claviers pour les devs. Servi en direct depuis AWS et déployé en Terraform.">
 <meta name="theme-color" content="#07070c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23c6ff3d'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2307070c'/%3E%3C/svg%3E">
 <script>(function(d){d.classList.add('js');try{if(!sessionStorage.getItem('codashop-intro')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){d.classList.add('opening');setTimeout(function(){d.classList.remove('opening')},4500)}}catch(e){}})(document.documentElement)</script>
@@ -141,7 +162,7 @@ $facts = [
   <i class="o-seam"></i>
   <i class="o-flare"></i>
   <div class="o-txt">
-    <p class="o-card" style="--d:.15s">Une instance <b>EC2</b> présente</p>
+    <p class="o-card" style="--d:.15s"><?= $fg ? 'Un conteneur <b>Fargate</b>' : 'Une instance <b>EC2</b>' ?> présente</p>
     <p class="o-card" style="--d:1.2s">Une production <b>Terraform</b></p>
     <p class="o-logo"><i class="dot"></i>coda<b>shop</b></p>
     <p class="o-l2"><?= e($ec2['az']) ?> · <?= e($ec2['type']) ?></p>
@@ -195,7 +216,7 @@ $facts = [
         <span class="sr-only">Le merch des devs qui déploient le vendredi.</span>
         <span aria-hidden="true"><?php $i = 0; echo letters('Le merch des devs qui déploient le', $i); ?> <span class="hl"><?= letters('vendredi.', $i, true) ?><svg class="squiggle" viewBox="0 0 300 20" preserveAspectRatio="none"><path pathLength="1" d="M3 13C50 3 95 3 140 11s95 9 157-5"/></svg></span></span>
       </h1>
-      <p class="sub reveal" style="--d:12">Hoodies, mugs et claviers pour celles et ceux qui font tourner le cloud. Cette boutique est servie en direct par une instance EC2 montée en Terraform.</p>
+      <p class="sub reveal" style="--d:12">Hoodies, mugs et claviers pour celles et ceux qui font tourner le cloud. Cette boutique est servie en direct par <?= $fg ? 'un conteneur Fargate monté' : 'une instance EC2 montée' ?> en Terraform.</p>
       <div class="cta reveal" style="--d:14">
         <a class="btn btn-main magnet" href="#shop">Voir la collection <span class="arr">→</span></a>
         <a class="btn btn-ghost magnet" href="#live">Voir le serveur en direct</a>
@@ -287,7 +308,7 @@ $facts = [
       <div>
         <p class="kicker reveal" data-scramble>Live · <?= e($ec2['az']) ?></p>
         <h2 class="h2 reveal" style="--d:1">Servi depuis la Virginie,<br>livré jusqu'à toi.</h2>
-        <p class="lead reveal" style="--d:2">Ces chiffres sortent de l'instance en direct : PHP lit <code>/proc</code> via <code>?api=stats</code>, rafraîchi toutes les 5 secondes. Le health check répond sur <code>?api=health</code>.</p>
+        <p class="lead reveal" style="--d:2">Ces chiffres sortent du serveur en direct : PHP lit <code>/proc</code> via <code>?api=stats</code>, rafraîchi toutes les 5 secondes. Le health check répond sur <code>?api=health</code>.</p>
         <p class="status reveal" style="--d:3" role="status"><i class="dot"></i><span>Connexion au serveur…</span></p>
         <div class="metrics">
           <div class="metric reveal" style="--d:4"><span>Uptime</span><b data-m="uptime">—</b></div>
@@ -311,7 +332,7 @@ $facts = [
       <article class="shot" data-n="01" style="--i:0;--side:-1">
         <p class="kicker">Plan 1 · Ton navigateur</p>
         <h3>Tu cliques sur « Commander ».</h3>
-        <p>Ton navigateur envoie une requête HTTP à l’IP publique de l’instance, de l’autre côté de l’Atlantique.</p>
+        <p>Ton navigateur envoie une requête HTTP à l’IP publique <?= $fg ? 'de la tâche' : 'de l’instance' ?>, de l’autre côté de l’Atlantique.</p>
         <code class="v-code">GET / HTTP/1.1</code>
       </article>
       <article class="shot" data-n="02" style="--i:1;--side:1">
@@ -333,15 +354,15 @@ $facts = [
         <code class="v-code">tcp/80 ← 0.0.0.0/0 · ALLOW</code>
       </article>
       <article class="shot" data-n="05" style="--i:4;--side:-1">
-        <p class="kicker">Plan 5 · EC2 + nginx</p>
-        <h3>nginx décroche.</h3>
-        <p>Sur l’instance <?= e($ec2['type']) ?> en <?= e($ec2['az']) ?>, nginx reçoit la requête et passe la main à php-fpm.</p>
-        <code class="v-code">location ~ \.php$ → php-fpm</code>
+        <p class="kicker">Plan 5 · <?= $fg ? 'Fargate + Apache' : 'EC2 + nginx' ?></p>
+        <h3><?= $fg ? 'Apache' : 'nginx' ?> décroche.</h3>
+        <p><?= $fg ? 'Dans la tâche' : 'Sur l’instance' ?> <?= e($ec2['type']) ?> en <?= e($ec2['az']) ?>, <?= $fg ? 'Apache reçoit la requête et la confie à PHP.' : 'nginx reçoit la requête et passe la main à php-fpm.' ?></p>
+        <code class="v-code"><?= $fg ? 'SetHandler application/x-httpd-php' : 'location ~ \.php$ → php-fpm' ?></code>
       </article>
       <article class="shot" data-n="06" style="--i:5;--side:1">
         <p class="kicker">Plan 6 · PHP</p>
         <h3>La page est fabriquée, puis renvoyée.</h3>
-        <p>PHP demande l’identité de l’instance à IMDSv2, assemble cette page et la renvoie à ton navigateur.</p>
+        <p>PHP demande l’identité <?= $fg ? 'de la tâche à l’endpoint de métadonnées ECS' : 'de l’instance à IMDSv2' ?>, assemble cette page et la renvoie à ton navigateur.</p>
         <p class="v-rtt" hidden>Aller-retour mesuré à l’instant : <b></b></p>
         <code class="v-code">HTTP/1.1 200 OK</code>
       </article>
@@ -357,8 +378,12 @@ $facts = [
     <div class="wrap infra">
       <div>
         <p class="kicker reveal" data-scramble>Sous le capot</p>
-        <h2 class="h2 reveal" style="--d:1">Cette page sort tout juste d'une EC2.</h2>
+        <h2 class="h2 reveal" style="--d:1">Cette page sort tout juste <?= $fg ? 'd’un conteneur Fargate' : 'd’une EC2' ?>.</h2>
+        <?php if ($fg): ?>
+        <p class="lead reveal" style="--d:2">À chaque requête, PHP lit les métadonnées de la tâche ECS. Arrête la tâche : ECS en relance une autre et l'ID change.</p>
+        <?php else: ?>
         <p class="lead reveal" style="--d:2">À chaque requête, PHP interroge les métadonnées de l'instance (IMDSv2, avec jeton). Fais un <code>terraform destroy</code> puis un <code>apply</code> et recharge : l'ID change.</p>
+        <?php endif ?>
         <dl class="facts">
           <?php foreach ($facts as $k => [$label, $value]): ?>
           <div class="reveal" style="--d:<?= $k + 3 ?>"><dt><?= e($label) ?></dt><dd><?= e($value) ?></dd></div>
@@ -376,7 +401,7 @@ $facts = [
       </div>
     </div>
     <div class="wrap i3d-wrap reveal">
-      <canvas class="i3d" hidden role="img" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>" aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet, et l’instance EC2 dans le subnet public de <?= e($ec2['az']) ?>"></canvas>
+      <canvas class="i3d" hidden role="img" data-kind="<?= e($ec2['kind']) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>" aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet, et <?= $fg ? 'la tâche Fargate' : 'l’instance EC2' ?> dans le subnet public de <?= e($ec2['az']) ?>"></canvas>
       <ul class="i3d-key">
         <li><i style="--k:#c6ff3d"></i>Subnets publics 10.10.0.0/24 et 10.10.1.0/24, route 0.0.0.0/0 vers l’IGW</li>
         <li><i style="--k:#b9a6ff"></i>Subnets privés 10.10.10.0/24 et 10.10.11.0/24, sans NAT</li>

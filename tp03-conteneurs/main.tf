@@ -32,7 +32,8 @@ variable "image" {
 }
 
 locals {
-  name = "codashop-${var.student}"
+  name  = "codashop-${var.student}"
+  nginx = var.image == "public.ecr.aws/nginx/nginx:stable"
 }
 
 # --- Existing resources lookup (TP2) -----------------------------------------
@@ -74,6 +75,16 @@ resource "aws_vpc_security_group_egress_rule" "ecs_all" {
   ip_protocol       = "-1"
 }
 
+# --- B1: private image registry -----------------------------------------------
+resource "aws_ecr_repository" "app" {
+  name         = local.name
+  force_delete = true
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
 # --- ECS ----------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "app" {
   name              = "/ecs/${local.name}"
@@ -112,11 +123,11 @@ resource "aws_ecs_task_definition" "web" {
         containerPort = 80
         protocol      = "tcp"
       }]
-      # Custom page injected at startup, no image build needed
-      entryPoint = ["sh", "-c"]
-      command = [
+      # Default nginx image only: custom page injected at startup
+      entryPoint = local.nginx ? ["sh", "-c"] : null
+      command = local.nginx ? [
         "echo \"<h1>CodaShop conteneurise - ${var.student}</h1><p>Host: $(hostname)</p>\" > /usr/share/nginx/html/index.html && exec nginx -g 'daemon off;'"
-      ]
+      ] : null
       logConfiguration = {
         logDriver = "awslogs"
         options = {
@@ -141,6 +152,10 @@ resource "aws_ecs_service" "web" {
     security_groups  = [aws_security_group.ecs.id]
     assign_public_ip = true
   }
+}
+
+output "ecr_repository_url" {
+  value = aws_ecr_repository.app.repository_url
 }
 
 output "find_task_ip" {
