@@ -31,9 +31,16 @@ variable "image" {
   default     = "public.ecr.aws/nginx/nginx:stable"
 }
 
+variable "nocturne_image" {
+  description = "Second site in the same task, on port 8080 (empty = shop only)"
+  type        = string
+  default     = ""
+}
+
 locals {
   name  = "codashop-${var.student}"
-  nginx = var.image == "public.ecr.aws/nginx/nginx:stable"
+  nginx    = var.image == "public.ecr.aws/nginx/nginx:stable"
+  nocturne = var.nocturne_image != ""
 }
 
 # --- Existing resources lookup (TP2) -----------------------------------------
@@ -61,6 +68,15 @@ resource "aws_security_group" "ecs" {
   vpc_id      = data.aws_vpc.main.id
 }
 
+resource "aws_vpc_security_group_ingress_rule" "ecs_nocturne" {
+  count             = local.nocturne ? 1 : 0
+  security_group_id = aws_security_group.ecs.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 8080
+  to_port           = 8080
+}
+
 resource "aws_vpc_security_group_ingress_rule" "ecs_http" {
   security_group_id = aws_security_group.ecs.id
   cidr_ipv4         = "0.0.0.0/0"
@@ -78,6 +94,15 @@ resource "aws_vpc_security_group_egress_rule" "ecs_all" {
 # --- B1: private image registry -----------------------------------------------
 resource "aws_ecr_repository" "app" {
   name         = local.name
+  force_delete = true
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+}
+
+resource "aws_ecr_repository" "nocturne" {
+  name         = "${local.name}-nocturne"
   force_delete = true
 
   image_scanning_configuration {
@@ -114,7 +139,7 @@ resource "aws_ecs_task_definition" "web" {
     cpu_architecture        = "X86_64"
   }
 
-  container_definitions = jsonencode([
+  container_definitions = jsonencode(concat([
     {
       name      = "web"
       image     = var.image
@@ -137,7 +162,23 @@ resource "aws_ecs_task_definition" "web" {
         }
       }
     }
-  ])
+    ], [for c in [{
+      name      = "nocturne"
+      image     = var.nocturne_image
+      essential = true
+      portMappings = [{
+        containerPort = 8080
+        protocol      = "tcp"
+      }]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          awslogs-group         = aws_cloudwatch_log_group.app.name
+          awslogs-region        = var.region
+          awslogs-stream-prefix = "nocturne"
+        }
+      }
+  }] : c if local.nocturne]))
 }
 
 resource "aws_ecs_service" "web" {
@@ -156,6 +197,10 @@ resource "aws_ecs_service" "web" {
 
 output "ecr_repository_url" {
   value = aws_ecr_repository.app.repository_url
+}
+
+output "nocturne_ecr_repository_url" {
+  value = aws_ecr_repository.nocturne.repository_url
 }
 
 output "find_task_ip" {
