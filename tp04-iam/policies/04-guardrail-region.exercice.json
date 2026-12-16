@@ -2,11 +2,11 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "A_COMPLETER_RefuserHorsUsEast1",
+      "Sid": "RefuserHorsUsEast1",
       "Effect": "Deny",
       "NotAction": ["iam:*", "sts:*", "cloudfront:*", "route53:*", "support:*"],
       "Resource": "*",
-      "Condition": { "StringNotEquals": { "???": ["us-east-1"] } }
+      "Condition": { "StringNotEquals": { "aws:RequestedRegion": ["us-east-1"] } }
     }
   ]
 }

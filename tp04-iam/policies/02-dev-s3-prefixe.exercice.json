@@ -2,17 +2,17 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "A_COMPLETER_ListerUniquementSonPrefixe",
+      "Sid": "ListerUniquementSonPrefixe",
       "Effect": "Allow",
       "Action": "s3:ListBucket",
       "Resource": "arn:aws:s3:::NOM_DU_BUCKET",
-      "Condition": { "StringLike": { "s3:prefix": ["???"] } }
+      "Condition": { "StringLike": { "s3:prefix": ["dev/logan/", "dev/logan/*"] } }
     },
     {
-      "Sid": "A_COMPLETER_LireEcrireSonPrefixe",
+      "Sid": "LireEcrireSonPrefixe",
       "Effect": "Allow",
-      "Action": ["???"],
-      "Resource": "???"
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::NOM_DU_BUCKET/dev/logan/*"
     }
   ]
 }
