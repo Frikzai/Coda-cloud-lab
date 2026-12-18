@@ -36,7 +36,7 @@ variable "cpu_target" {
 }
 
 variable "alert_email" {
-  description = "E-mail qui reçoit les alertes (confirmer l'abonnement SNS reçu par mail)"
+  description = "johann.amadori@coda-student.school"
   type        = string
 }
 
