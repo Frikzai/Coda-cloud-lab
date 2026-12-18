@@ -19,10 +19,12 @@ resource "aws_cloudwatch_metric_alarm" "unhealthy_tasks" {
   threshold           = 0
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
+
   dimensions = {
     LoadBalancer = aws_lb.web.arn_suffix
     TargetGroup  = aws_lb_target_group.web.arn_suffix
   }
+
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
@@ -38,9 +40,11 @@ resource "aws_cloudwatch_metric_alarm" "http_5xx" {
   threshold           = 5
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"
+
   dimensions = {
     LoadBalancer = aws_lb.web.arn_suffix
   }
+
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
@@ -55,10 +59,12 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   evaluation_periods  = 2
   threshold           = 80
   comparison_operator = "GreaterThanThreshold"
+
   dimensions = {
     ClusterName = aws_ecs_cluster.main.name
     ServiceName = aws_ecs_service.web.name
   }
+
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
@@ -74,37 +80,47 @@ resource "aws_cloudwatch_metric_alarm" "latency" {
   threshold           = 1
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
+
   dimensions = {
     LoadBalancer = aws_lb.web.arn_suffix
   }
+
   alarm_actions = [aws_sns_topic.alerts.arn]
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
 
-# --- Alarme Composite (Placée proprement hors du dashboard) ---
+# Alarme composite
 resource "aws_cloudwatch_composite_alarm" "site_down" {
   alarm_name        = "${local.name}-site-indisponible"
   alarm_description = "Site indisponible : tâches en échec ET erreurs 5xx en même temps"
   alarm_rule        = "ALARM(\"${aws_cloudwatch_metric_alarm.unhealthy_tasks.alarm_name}\") AND ALARM(\"${aws_cloudwatch_metric_alarm.http_5xx.alarm_name}\")"
-  alarm_actions     = [aws_sns_topic.alerts.arn]
-  ok_actions        = [aws_sns_topic.alerts.arn]
+
+  alarm_actions = [aws_sns_topic.alerts.arn]
+  ok_actions    = [aws_sns_topic.alerts.arn]
 }
 
+# Dashboard CloudWatch
 resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${local.name}-ops"
+
   dashboard_body = jsonencode({
     widgets = [
       {
         type = "text", x = 0, y = 0, width = 24, height = 1
-        properties = { markdown = "## CodaShop v1.0 - ${var.student} - tableau de bord d'exploitation" }
+
+        properties = {
+          markdown = "## CodaShop v1.0 - ${var.student} - tableau de bord d'exploitation"
+        }
       },
       {
         type = "metric", x = 0, y = 1, width = 12, height = 6
+
         properties = {
           title  = "Trafic et erreurs (ALB)"
           region = var.region
           stat   = "Sum"
           period = 60
+
           metrics = [
             ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", aws_lb.web.arn_suffix],
             [".", "HTTPCode_Target_2XX_Count", ".", "."],
@@ -114,10 +130,12 @@ resource "aws_cloudwatch_dashboard" "main" {
       },
       {
         type = "metric", x = 12, y = 1, width = 12, height = 6
+
         properties = {
           title  = "Latence p50 / p95"
           region = var.region
           period = 60
+
           metrics = [
             ["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", aws_lb.web.arn_suffix, { stat = "p50" }],
             ["...", { stat = "p95" }]
@@ -126,25 +144,37 @@ resource "aws_cloudwatch_dashboard" "main" {
       },
       {
         type = "metric", x = 0, y = 7, width = 12, height = 6
+
         properties = {
           title  = "Saturation : CPU et mémoire du service"
           region = var.region
           stat   = "Average"
           period = 60
+
           metrics = [
             ["AWS/ECS", "CPUUtilization", "ClusterName", aws_ecs_cluster.main.name, "ServiceName", aws_ecs_service.web.name],
             [".", "MemoryUtilization", ".", ".", ".", "."]
           ]
-          annotations = { horizontal = [{ label = "Cible auto-scaling", value = var.cpu_target }] }
+
+          annotations = {
+            horizontal = [
+              {
+                label = "Cible auto-scaling"
+                value = var.cpu_target
+              }
+            ]
+          }
         }
       },
       {
         type = "metric", x = 12, y = 7, width = 12, height = 6
+
         properties = {
           title  = "Tâches saines / en échec"
           region = var.region
           stat   = "Maximum"
           period = 60
+
           metrics = [
             ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", aws_lb_target_group.web.arn_suffix, "LoadBalancer", aws_lb.web.arn_suffix],
             [".", "UnHealthyHostCount", ".", ".", ".", "."]
@@ -153,13 +183,16 @@ resource "aws_cloudwatch_dashboard" "main" {
       },
       {
         type = "alarm", x = 0, y = 13, width = 24, height = 3
+
         properties = {
           title = "État des alarmes"
+
           alarms = [
             aws_cloudwatch_metric_alarm.unhealthy_tasks.arn,
             aws_cloudwatch_metric_alarm.http_5xx.arn,
             aws_cloudwatch_metric_alarm.cpu_high.arn,
-            aws_cloudwatch_metric_alarm.latency.arn
+            aws_cloudwatch_metric_alarm.latency.arn,
+            aws_cloudwatch_composite_alarm.site_down.arn
           ]
         }
       }
