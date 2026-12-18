@@ -513,8 +513,11 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
       ], { pitch: 1.02, yaw0: -0.5, fill: 1.12, spin: 0.5, subs: items.map((s, i) => [s, mul(trans(cells[i][0], T - sc * s.bot, cells[i][1]), mul(rotY(i % 2 ? 0.3 : -0.25), sc3(sc, sc, sc)))]) });
     },
     infra(P) {
-      const d = P.d, az = d.az || 'us-east-1a', lime = '#c6ff3d', cyan = '#00d4ff', lilac = '#b9a6ff';
-      const plate = geo(), srv = geo(), sg = geo(), igw = geo(), net = geo(), T = [geo(), geo(), geo(), geo()];
+      const d = P.d, az = d.az || 'us-east-1a', lime = '#c6ff3d', cyan = '#00d4ff', lilac = '#b9a6ff', pink = '#ff4fd8';
+      const alb = !!d.alb, here = alb && az.endsWith('b') ? 1 : 0;
+      // shortcut: assumes the VPC's 2 AZs end in a and b (TP2), pass the AZ list from PHP if that changes
+      const azs = alb ? [az.replace(/.$/, 'a'), az.replace(/.$/, 'b')] : [az, ''];
+      const plate = geo(), srv = [geo(), geo()], sg = geo(), igw = geo(), lb = geo(), net = geo(), T = [geo(), geo(), geo(), geo()];
       const vpcT = texOf(1024, 676, (x, w, h) => {
         const X = (v) => ((v + 2.2) / 4.4) * w, Z = (v) => ((v + 1.45) / 2.9) * h;
         x.strokeStyle = 'rgba(255,255,255,.06)';
@@ -528,8 +531,8 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         x.textAlign = 'left';
         x.fillStyle = 'rgba(255,255,255,.8)';
         x.font = mono(700, 24);
-        x.fillText(`AZ 1 · ${az}`, X(-1.9), Z(1.37));
-        x.fillText('AZ 2', X(0.12), Z(1.37));
+        x.fillText(`AZ 1 · ${azs[0]}`, X(-1.9), Z(1.37));
+        x.fillText(azs[1] ? `AZ 2 · ${azs[1]}` : 'AZ 2', X(0.12), Z(1.37));
         x.fillStyle = lime;
         x.fillText('VPC codashop · 10.10.0.0/16', X(-2.1), Z(-1.37));
       });
@@ -544,7 +547,7 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         x.font = mono(600, 27);
         x.fillText(note, 26, h - 36);
       });
-      const ec2T = texOf(512, 512, (x, w) => {
+      const srvT = (id, zone) => texOf(512, 512, (x, w) => {
         x.textAlign = 'left';
         x.fillStyle = 'rgba(255,255,255,.09)';
         for (let k = 0; k < 6; k++) x.fillRect(28, 28 + k * 14, 220, 6);
@@ -554,7 +557,7 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         x.font = mono(800, 36);
         x.fillText(d.type || 'EC2', 28, 168);
         x.font = mono(600, 23);
-        x.fillText(d.id || '', 28, 214);
+        x.fillText(id, 28, 214);
         x.fillStyle = lime;
         x.font = mono(700, 22);
         x.fillText(d.kind === 'Fargate' ? 'apache + mod_php' : 'nginx + php-fpm', 28, 262);
@@ -564,8 +567,9 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         x.fillText(d.kind === 'Fargate' ? 'ECS' : 'EC2', w / 2, 400);
         x.fillStyle = lime;
         x.font = mono(600, 26);
-        x.fillText(az, w / 2, 466);
+        x.fillText(zone, w / 2, 466);
       });
+      const albT = texOf(1536, 62, (x, w, h) => { x.fillStyle = '#0b0b10'; x.font = mono(800, 40); x.fillText('ALB · load balancer · 2 zones', w / 2, h / 2 + 2); });
       const igwT = texOf(352, 68, (x, w, h) => { x.fillStyle = '#0b0b10'; x.font = mono(800, 44); x.fillText('IGW', w / 2, h / 2 + 3); });
       const netT = texOf(1024, 512, (x, w, h) => {
         x.strokeStyle = 'rgba(0,212,255,.5)';
@@ -578,17 +582,24 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
       });
       rbox(plate, [4.4, 0.12, 2.9], 0.05, [0, 0.06, 0], { py: [0, 0, 1, 1] }, 2);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], k) => rbox(T[k], [1.7, 0.08, 0.9], 0.03, [sx, 0.16, sz * 0.65], { py: [0, 0, 1, 1] }, 2));
-      rbox(srv, [0.62, 0.36, 0.46], 0.03, [-0.62, 0.38, -0.65], { pz: [0, 0, 1, 0.58], py: [0, 0.6, 1, 1] }, 2);
-      const [x0, x1, y0, y1, z0, z1] = [-1, -0.24, 0.21, 0.66, -0.95, -0.35], C = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
-      [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => tube(sg, [C[a], C[b]], 0.008, 6));
+      const xs = alb ? [-0.62, 1.38] : [-0.62];
+      xs.forEach((sx, k) => {
+        rbox(srv[k], [0.62, 0.36, 0.46], 0.03, [sx, 0.38, -0.65], { pz: [0, 0, 1, 0.58], py: [0, 0.6, 1, 1] }, 2);
+        const [x0, x1, y0, y1, z0, z1] = [sx - 0.38, sx + 0.38, 0.21, 0.66, -0.95, -0.35], C = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+        [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => tube(sg, [C[a], C[b]], 0.008, 6));
+      });
+      if (alb) rbox(lb, [3, 0.12, 0.14], 0.03, [0.38, 0.26, -1.06], { pz: [0, 0, 1, 1], nz: [0, 0, 1, 1] }, 1);
       for (const s of [-1, 1]) rbox(igw, [0.1, 0.5, 0.1], 0.02, [s * 0.28, 0.37, -1.42], {}, 1);
       rbox(igw, [0.72, 0.14, 0.14], 0.03, [0, 0.69, -1.42], { pz: [0, 0, 1, 1], nz: [0, 0, 1, 1] }, 1);
       lathe(net, Array.from({ length: 17 }, (_, k) => [Math.sin((k / 16) * Math.PI) * 0.3, -Math.cos((k / 16) * Math.PI) * 0.3]), 40, [0, 0.62, -2.3], [1, 1, 1], true);
-      const path = [[0, 0.62, -2.3], [0, 0.42, -1.42], [-0.62, 0.42, -1.05], [-0.62, 0.38, -0.7]];
-      const seg = path.slice(1).map((p, k) => Math.hypot(...sub(p, path[k]))), tot = seg.reduce((a, b) => a + b);
-      const along = (s) => { let r = s * tot, k = 0; while (k < seg.length - 1 && r > seg[k]) r -= seg[k++]; const f = Math.min(1, r / seg[k]); return path[k].map((c, j) => c + (path[k + 1][j] - c) * f); };
+      const route = (path) => {
+        const seg = path.slice(1).map((p, k) => Math.hypot(...sub(p, path[k]))), tot = seg.reduce((a, b) => a + b);
+        return (s) => { let r = s * tot, k = 0; while (k < seg.length - 1 && r > seg[k]) r -= seg[k++]; const f = Math.min(1, r / seg[k]); return path[k].map((c, j) => c + (path[k + 1][j] - c) * f); };
+      };
+      const hop = [[0, 0.62, -2.3], [0, 0.42, -1.42]];
+      const routes = alb ? xs.map((sx) => route([...hop, [0, 0.36, -1.06], [sx, 0.42, -1], [sx, 0.38, -0.7]])) : [route([...hop, [-0.62, 0.42, -1.05], [-0.62, 0.38, -0.7]])];
       const pkt = (col, k, back) => {
-        const g = geo();
+        const g = geo(), along = routes[k % routes.length];
         rbox(g, [0.07, 0.07, 0.07], 0.018, [0, 0, 0], {}, 1);
         return part(g, col, { gloss: 0.6, mat: (v, now) => { const s = (now / 2600 + k / 3 + (back ? 0.17 : 0)) % 1; return trans(...along(back ? 1 - s : s)); } });
       };
@@ -598,7 +609,9 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         part(T[1], '#1d2a0b', { gloss: 0.3, tex: tile('public', '10.10.1.0/24', 'route 0.0.0.0/0 → IGW', lime) }),
         part(T[2], '#1c1640', { gloss: 0.3, tex: tile('privé', '10.10.10.0/24', 'pas de route Internet', lilac) }),
         part(T[3], '#1c1640', { gloss: 0.3, tex: tile('privé', '10.10.11.0/24', 'pas de route Internet', lilac) }),
-        part(srv, '#262636', { gloss: 0.6, tex: ec2T }), part(sg, cyan, { gloss: 0.3 }), part(igw, lime, { gloss: 0.5, tex: igwT }), part(net, '#1a1838', { gloss: 0.4, tex: netT }),
+        ...xs.map((_, k) => part(srv[k], '#262636', { gloss: 0.6, tex: srvT(k === here ? d.id || '' : 'autre tâche', azs[k]) })),
+        ...(alb ? [part(lb, pink, { gloss: 0.5, tex: albT })] : []),
+        part(sg, cyan, { gloss: 0.3 }), part(igw, lime, { gloss: 0.5, tex: igwT }), part(net, '#1a1838', { gloss: 0.4, tex: netT }),
         pkt(lime, 0), pkt(lime, 1), pkt(lime, 2), pkt(cyan, 0, true), pkt(cyan, 1, true), pkt(cyan, 2, true),
       ], { pitch: 0.62, yaw0: 0.4, fill: 0.72, spin: 0.12 });
     },
