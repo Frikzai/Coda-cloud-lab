@@ -153,7 +153,6 @@ resource "aws_instance" "web" {
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
     student = var.student
-    site    = base64gzip(file("${path.module}/site/index.php"))
   })
 
   tags = { Name = "${local.name}-web" }

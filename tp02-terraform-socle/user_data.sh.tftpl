@@ -2,6 +2,5 @@
 set -euxo pipefail
 dnf install -y nginx php-fpm
 echo '${student}' > /etc/codashop-student
-echo '${site}' | base64 -d | gunzip > /usr/share/nginx/html/index.php
 rm -f /usr/share/nginx/html/index.html
 systemctl enable --now php-fpm nginx

@@ -2,18 +2,18 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "A_COMPLETER_LectureEC2",
+      "Sid": "LectureEC2",
       "Effect": "Allow",
-      "Action": ["???"],
+      "Action": ["ec2:Describe*"],
       "Resource": "*"
     },
     {
-      "Sid": "A_COMPLETER_RebootSeulementCodaShop",
+      "Sid": "RebootSeulementCodaShop",
       "Effect": "Allow",
-      "Action": ["???"],
+      "Action": ["ec2:RebootInstances"],
       "Resource": "arn:aws:ec2:*:*:instance/*",
       "Condition": {
-        "StringEquals": { "???": "codashop" }
+        "StringEquals": { "aws:ResourceTag/Project": "codashop" }
       }
     }
   ]

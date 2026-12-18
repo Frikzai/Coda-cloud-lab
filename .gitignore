@@ -13,3 +13,6 @@ terraform.tfvars
 *.pem
 .aws/
 .coda-env
+
+# Second site, built from local files only
+tp03-conteneurs/nocturne/

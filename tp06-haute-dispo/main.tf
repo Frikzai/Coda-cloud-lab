@@ -137,10 +137,14 @@ resource "aws_lb_target_group" "web" {
   vpc_id               = data.aws_vpc.main.id
   deregistration_delay = 10
 
-  # TODO 1: add a "health_check" block so the ALB only sends traffic to healthy instances.
-  #   - path: the user data creates a /health page
-  #   - check every 10 s, 2 successes = healthy, 2 failures = unhealthy, 5 s timeout
-  #   Question: what happens if you forget it, or if the path is wrong?
+  health_check {
+    path                = "/health"
+    matcher             = "200"
+    interval            = 10
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
 }
 
 resource "aws_lb_listener" "http" {
@@ -213,22 +217,17 @@ resource "aws_launch_template" "web" {
 }
 
 resource "aws_autoscaling_group" "web" {
-  name                      = "${local.name}-asg"
+  name = "${local.name}-asg"
 
-  # TODO 2: size and place the group
-  #   - min / max / desired: use var.min_size and var.max_size (desired = min)
-  #   - vpc_zone_identifier: the public subnets of BOTH AZs (see data.aws_subnets.public)
-  #   - target_group_arns: register the instances in the ALB target group
-  min_size            = null # TODO
-  max_size            = null # TODO
-  desired_capacity    = null # TODO
-  vpc_zone_identifier = null # TODO
-  target_group_arns   = null # TODO
+  min_size            = var.min_size
+  max_size            = var.max_size
+  desired_capacity    = var.min_size
+  vpc_zone_identifier = data.aws_subnets.public.ids
+  target_group_arns   = [aws_lb_target_group.web.arn]
 
-  # TODO 3: replace unhealthy instances based on the ALB health check, not only EC2 status.
-  #   Set health_check_type ("EC2" or "ELB"?) and a grace period of 90 s.
-  health_check_type         = null # TODO
-  health_check_grace_period = null # TODO
+  # ELB: an instance whose nginx is down is replaced, not just one whose EC2 checks fail
+  health_check_type         = "ELB"
+  health_check_grace_period = 90
 
   launch_template {
     id      = aws_launch_template.web.id
