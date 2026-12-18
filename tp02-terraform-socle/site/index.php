@@ -57,7 +57,7 @@ if (isset($_GET['api'])) {
     header('Cache-Control: no-store');
     if ($_GET['api'] === 'health') {
         $h = host();
-        echo json_encode(['status' => 'ok', 'runtime' => $h['kind'], 'instance' => $h['id'], 'az' => $h['az']]);
+        echo json_encode(['status' => 'ok', 'runtime' => $h['kind'], 'instance' => $h['id'], 'az' => $h['az'], 'db_az' => getenv('DB_AZ') ?: null]);
         exit;
     }
     $mem = [];
@@ -104,6 +104,7 @@ $tags = array_values(array_unique(array_column($products, 'tag')));
 $ec2 = host();
 $fg = $ec2['kind'] === 'Fargate';
 $alb = isset($_SERVER['HTTP_X_AMZN_TRACE_ID']);
+$dbAz = getenv('DB_HOST') ? (string) getenv('DB_AZ') : '';
 $student = trim((string) @file_get_contents('/etc/codashop-student')) ?: 'toi';
 $version = substr(trim((string) @file_get_contents('/etc/codashop-version')), 0, 7) ?: 'dev';
 
@@ -137,6 +138,7 @@ $facts = [
     [$fg ? 'Tâche' : 'Instance', $ec2['id']],
     ['Zone', $ec2['az']],
     ['Entrée', $alb ? 'Load balancer (ALB), 2 zones' : 'IP publique directe'],
+    ...($dbAz ? [['Base', 'RDS MySQL, subnet privé ' . $dbAz]] : []),
     ['Type', $ec2['type']],
     ['Métadonnées', $fg ? 'ECS task metadata v4' : 'IMDSv2 + jeton'],
     ['Runtime', 'PHP ' . PHP_VERSION],
@@ -411,11 +413,12 @@ $facts = [
       </div>
     </div>
     <div class="wrap i3d-wrap reveal">
-      <canvas class="i3d" hidden role="img" data-kind="<?= e($ec2['kind']) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>"<?= $alb ? ' data-alb="1"' : '' ?> aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet<?= $alb ? ', un load balancer à cheval sur les deux subnets publics et une ' . ($fg ? 'tâche Fargate' : 'instance EC2') . ' dans chacun' : ', et ' . ($fg ? 'la tâche Fargate' : 'l’instance EC2') . ' dans le subnet public de ' . e($ec2['az']) ?>"></canvas>
+      <canvas class="i3d" hidden role="img" data-kind="<?= e($ec2['kind']) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>"<?= $alb ? ' data-alb="1"' : '' ?><?= $dbAz ? ' data-db="' . e($dbAz) . '"' : '' ?> aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet<?= $alb ? ', un load balancer à cheval sur les deux subnets publics et une ' . ($fg ? 'tâche Fargate' : 'instance EC2') . ' dans chacun' : ', et ' . ($fg ? 'la tâche Fargate' : 'l’instance EC2') . ' dans le subnet public de ' . e($ec2['az']) ?><?= $dbAz ? ', et la base RDS MySQL dans le subnet privé de ' . e($dbAz) : '' ?>"></canvas>
       <ul class="i3d-key">
         <li><i style="--k:#c6ff3d"></i>Subnets publics 10.10.0.0/24 et 10.10.1.0/24, route 0.0.0.0/0 vers l’IGW</li>
         <li><i style="--k:#b9a6ff"></i>Subnets privés 10.10.10.0/24 et 10.10.11.0/24, sans NAT</li>
         <?php if ($alb): ?><li><i style="--k:#ff4fd8"></i>ALB : seul point d’entrée, répartit les requêtes sur les 2 zones</li><?php endif ?>
+        <?php if ($dbAz): ?><li><i style="--k:#ff8a3d"></i>Base RDS MySQL : subnet privé, port 3306 ouvert aux tâches seulement, sauvegardes 7 jours</li><?php endif ?>
         <li><i style="--k:#00d4ff"></i><?= $alb ? 'Security groups : 80 ouvert sur l’ALB seulement, ' . ($fg ? 'tâches' : 'instances') . ' joignables par l’ALB' : 'Security group : 80 ouvert, 22 réservé à l’admin' ?></li>
         <li>Glisse pour tourner · paquets verts : requêtes, bleus : réponses</li>
       </ul>

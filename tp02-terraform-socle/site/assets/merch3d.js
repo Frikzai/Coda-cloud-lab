@@ -514,10 +514,10 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
     },
     infra(P) {
       const d = P.d, az = d.az || 'us-east-1a', lime = '#c6ff3d', cyan = '#00d4ff', lilac = '#b9a6ff', pink = '#ff4fd8';
-      const alb = !!d.alb, here = alb && az.endsWith('b') ? 1 : 0;
+      const alb = !!d.alb, here = alb && az.endsWith('b') ? 1 : 0, dbAz = d.db || '';
       // shortcut: assumes the VPC's 2 AZs end in a and b (TP2), pass the AZ list from PHP if that changes
       const azs = alb ? [az.replace(/.$/, 'a'), az.replace(/.$/, 'b')] : [az, ''];
-      const plate = geo(), srv = [geo(), geo()], sg = geo(), igw = geo(), lb = geo(), net = geo(), T = [geo(), geo(), geo(), geo()];
+      const plate = geo(), srv = [geo(), geo()], sg = geo(), igw = geo(), lb = geo(), net = geo(), db = geo(), T = [geo(), geo(), geo(), geo()];
       const vpcT = texOf(1024, 676, (x, w, h) => {
         const X = (v) => ((v + 2.2) / 4.4) * w, Z = (v) => ((v + 1.45) / 2.9) * h;
         x.strokeStyle = 'rgba(255,255,255,.06)';
@@ -589,6 +589,10 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => tube(sg, [C[a], C[b]], 0.008, 6));
       });
       if (alb) rbox(lb, [3, 0.12, 0.14], 0.03, [0.38, 0.26, -1.06], { pz: [0, 0, 1, 1], nz: [0, 0, 1, 1] }, 1);
+      if (dbAz) {
+        const dx = (dbAz.endsWith('b') ? 1 : -1) + 0.5, R = 0.2, h = 0.045;
+        for (const y of [0.27, 0.37, 0.47]) lathe(db, [[0, -h], [R - 0.02, -h], [R, -h + 0.02], [R, h - 0.02], [R - 0.02, h], [0, h]], 32, [dx, y, 0.65]);
+      }
       for (const s of [-1, 1]) rbox(igw, [0.1, 0.5, 0.1], 0.02, [s * 0.28, 0.37, -1.42], {}, 1);
       rbox(igw, [0.72, 0.14, 0.14], 0.03, [0, 0.69, -1.42], { pz: [0, 0, 1, 1], nz: [0, 0, 1, 1] }, 1);
       lathe(net, Array.from({ length: 17 }, (_, k) => [Math.sin((k / 16) * Math.PI) * 0.3, -Math.cos((k / 16) * Math.PI) * 0.3]), 40, [0, 0.62, -2.3], [1, 1, 1], true);
@@ -611,6 +615,7 @@ gl_FragColor=vec4(b*(mix(vec3(.08,.08,.13),vec3(.34,.34,.42),hm)+d*vec3(1.,.96,.
         part(T[3], '#1c1640', { gloss: 0.3, tex: tile('privé', '10.10.11.0/24', 'pas de route Internet', lilac) }),
         ...xs.map((_, k) => part(srv[k], '#262636', { gloss: 0.6, tex: srvT(k === here ? d.id || '' : 'autre tâche', azs[k]) })),
         ...(alb ? [part(lb, pink, { gloss: 0.5, tex: albT })] : []),
+        ...(dbAz ? [part(db, '#ff8a3d', { gloss: 0.7 })] : []),
         part(sg, cyan, { gloss: 0.3 }), part(igw, lime, { gloss: 0.5, tex: igwT }), part(net, '#1a1838', { gloss: 0.4, tex: netT }),
         pkt(lime, 0), pkt(lime, 1), pkt(lime, 2), pkt(cyan, 0, true), pkt(cyan, 1, true), pkt(cyan, 2, true),
       ], { pitch: 0.62, yaw0: 0.4, fill: 0.72, spin: 0.12 });

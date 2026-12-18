@@ -19,3 +19,12 @@ output "stop_task_command" {
   description = "Démo : arrête une tâche au hasard, ECS la remplace"
   value       = "aws ecs stop-task --cluster ${aws_ecs_cluster.main.name} --task $(aws ecs list-tasks --cluster ${aws_ecs_cluster.main.name} --service-name ${aws_ecs_service.web.name} --query 'taskArns[0]' --output text) --reason demo --query 'task.taskArn' --output text"
 }
+
+output "db_endpoint" {
+  value = aws_db_instance.main.address
+}
+
+output "demo_env" {
+  description = "Noms lus par demo.sh"
+  value       = "${aws_ecs_cluster.main.name} ${aws_ecs_service.web.name} ${aws_sns_topic.alerts.arn} ${aws_cloudwatch_metric_alarm.cpu_high.alarm_name} ${aws_db_instance.main.identifier} ${var.min_tasks}"
+}
