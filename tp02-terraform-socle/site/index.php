@@ -103,11 +103,12 @@ $tags = array_values(array_unique(array_column($products, 'tag')));
 
 $ec2 = host();
 $fg = $ec2['kind'] === 'Fargate';
+$alb = isset($_SERVER['HTTP_X_AMZN_TRACE_ID']);
 $student = trim((string) @file_get_contents('/etc/codashop-student')) ?: 'toi';
 $version = substr(trim((string) @file_get_contents('/etc/codashop-version')), 0, 7) ?: 'dev';
 
 $term = $fg ? [
-    ['cmd', '$ terraform apply -var image=$REPO:v1'],
+    ['cmd', $alb ? '$ terraform apply' : '$ terraform apply -var image=$REPO:v1'],
     ['out', 'aws_ecs_service.web: Modifications complete after 2s'],
     ['ok', 'Apply complete!'],
     ['cmd', '$ curl -s $ECS_CONTAINER_METADATA_URI_V4/task | jq -r .TaskARN'],
@@ -135,6 +136,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $facts = [
     [$fg ? 'Tâche' : 'Instance', $ec2['id']],
     ['Zone', $ec2['az']],
+    ['Entrée', $alb ? 'Load balancer (ALB), 2 zones' : 'IP publique directe'],
     ['Type', $ec2['type']],
     ['Métadonnées', $fg ? 'ECS task metadata v4' : 'IMDSv2 + jeton'],
     ['Runtime', 'PHP ' . PHP_VERSION],
@@ -332,7 +334,7 @@ $facts = [
       <article class="shot" data-n="01" style="--i:0;--side:-1">
         <p class="kicker">Plan 1 · Ton navigateur</p>
         <h3>Tu cliques sur « Commander ».</h3>
-        <p>Ton navigateur envoie une requête HTTP à l’IP publique <?= $fg ? 'de la tâche' : 'de l’instance' ?>, de l’autre côté de l’Atlantique.</p>
+        <p>Ton navigateur envoie une requête HTTP <?= $alb ? 'au load balancer (ALB)' : 'à l’IP publique ' . ($fg ? 'de la tâche' : 'de l’instance') ?>, de l’autre côté de l’Atlantique.</p>
         <code class="v-code">GET / HTTP/1.1</code>
       </article>
       <article class="shot" data-n="02" style="--i:1;--side:1">
@@ -348,10 +350,17 @@ $facts = [
         <code class="v-code">aws_route_table.public</code>
       </article>
       <article class="shot" data-n="04" style="--i:3;--side:1">
+        <?php if ($alb): ?>
+        <p class="kicker">Plan 4 · Load balancer</p>
+        <h3>L’ALB choisit <?= $fg ? 'une tâche saine' : 'une instance saine' ?>.</h3>
+        <p>Seul le load balancer accepte HTTP depuis Internet. Il envoie la requête à <?= $fg ? 'une tâche' : 'une instance' ?> en bonne santé, dans l’une des deux zones ; le security group <?= $fg ? 'des tâches' : 'des instances' ?> n’accepte que lui.<?= $fg ? ' Pas de SSH.' : '' ?></p>
+        <code class="v-code">tcp/80 ← sg-alb · ALLOW</code>
+        <?php else: ?>
         <p class="kicker">Plan 4 · Security group</p>
         <h3>Port 80 : on entre.</h3>
         <p>Le pare-feu de l’instance accepte HTTP depuis partout, SSH seulement depuis l’IP d’admin. Le reste est refusé.</p>
         <code class="v-code">tcp/80 ← 0.0.0.0/0 · ALLOW</code>
+        <?php endif ?>
       </article>
       <article class="shot" data-n="05" style="--i:4;--side:-1">
         <p class="kicker">Plan 5 · <?= $fg ? 'Fargate + Apache' : 'EC2 + nginx' ?></p>
@@ -380,7 +389,7 @@ $facts = [
         <p class="kicker reveal" data-scramble>Sous le capot</p>
         <h2 class="h2 reveal" style="--d:1">Cette page sort tout juste <?= $fg ? 'd’un conteneur Fargate' : 'd’une EC2' ?>.</h2>
         <?php if ($fg): ?>
-        <p class="lead reveal" style="--d:2">À chaque requête, PHP lit les métadonnées de la tâche ECS. Arrête la tâche : ECS en relance une autre et l'ID change.</p>
+        <p class="lead reveal" style="--d:2">À chaque requête, PHP lit les métadonnées de la tâche ECS. Arrête la tâche : ECS en relance une autre et l'ID change.<?= $alb ? ' Recharge la page : l’ALB alterne entre les tâches des deux zones.' : '' ?></p>
         <?php else: ?>
         <p class="lead reveal" style="--d:2">À chaque requête, PHP interroge les métadonnées de l'instance (IMDSv2, avec jeton). Fais un <code>terraform destroy</code> puis un <code>apply</code> et recharge : l'ID change.</p>
         <?php endif ?>
@@ -391,7 +400,7 @@ $facts = [
         </dl>
       </div>
       <div class="term reveal" style="--d:2" data-student="<?= e($student) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>">
-        <div class="term-bar"><i></i><i></i><i></i><span>ec2-user@<?= e($ec2['id']) ?></span></div>
+        <div class="term-bar"><i></i><i></i><i></i><span><?= $fg ? 'root' : 'ec2-user' ?>@<?= e($ec2['id']) ?></span></div>
         <pre class="term-body"><?php foreach ($term as [$cls, $txt]): ?><span class="ln <?= $cls ?>"><?= e($txt) ?></span><?php endforeach ?></pre>
         <form class="prompt" hidden>
           <label class="sr-only" for="sh">Commande du terminal</label>
@@ -405,7 +414,7 @@ $facts = [
       <ul class="i3d-key">
         <li><i style="--k:#c6ff3d"></i>Subnets publics 10.10.0.0/24 et 10.10.1.0/24, route 0.0.0.0/0 vers l’IGW</li>
         <li><i style="--k:#b9a6ff"></i>Subnets privés 10.10.10.0/24 et 10.10.11.0/24, sans NAT</li>
-        <li><i style="--k:#00d4ff"></i>Security group : 80 ouvert, 22 réservé à l’admin</li>
+        <li><i style="--k:#00d4ff"></i><?= $alb ? 'Security groups : 80 ouvert sur l’ALB seulement, ' . ($fg ? 'tâches' : 'instances') . ' joignables par l’ALB' : 'Security group : 80 ouvert, 22 réservé à l’admin' ?></li>
         <li>Glisse pour tourner · paquets verts : requêtes, bleus : réponses</li>
       </ul>
     </div>
