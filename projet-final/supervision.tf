@@ -81,6 +81,15 @@ resource "aws_cloudwatch_metric_alarm" "latency" {
   ok_actions    = [aws_sns_topic.alerts.arn]
 }
 
+# --- Alarme Composite (Placée proprement hors du dashboard) ---
+resource "aws_cloudwatch_composite_alarm" "site_down" {
+  alarm_name        = "${local.name}-site-indisponible"
+  alarm_description = "Site indisponible : tâches en échec ET erreurs 5xx en même temps"
+  alarm_rule        = "ALARM(\"${aws_cloudwatch_metric_alarm.unhealthy_tasks.alarm_name}\") AND ALARM(\"${aws_cloudwatch_metric_alarm.http_5xx.alarm_name}\")"
+  alarm_actions     = [aws_sns_topic.alerts.arn]
+  ok_actions        = [aws_sns_topic.alerts.arn]
+}
+
 resource "aws_cloudwatch_dashboard" "main" {
   dashboard_name = "${local.name}-ops"
   dashboard_body = jsonencode({
