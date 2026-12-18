@@ -410,10 +410,11 @@ $facts = [
       </div>
     </div>
     <div class="wrap i3d-wrap reveal">
-      <canvas class="i3d" hidden role="img" data-kind="<?= e($ec2['kind']) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>" aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet, et <?= $fg ? 'la tâche Fargate' : 'l’instance EC2' ?> dans le subnet public de <?= e($ec2['az']) ?>"></canvas>
+      <canvas class="i3d" hidden role="img" data-kind="<?= e($ec2['kind']) ?>" data-id="<?= e($ec2['id']) ?>" data-az="<?= e($ec2['az']) ?>" data-type="<?= e($ec2['type']) ?>"<?= $alb ? ' data-alb="1"' : '' ?> aria-label="Maquette 3D du socle Terraform : un VPC 10.10.0.0/16 sur deux zones, deux subnets publics routés vers l’Internet Gateway, deux subnets privés sans route Internet<?= $alb ? ', un load balancer à cheval sur les deux subnets publics et une ' . ($fg ? 'tâche Fargate' : 'instance EC2') . ' dans chacun' : ', et ' . ($fg ? 'la tâche Fargate' : 'l’instance EC2') . ' dans le subnet public de ' . e($ec2['az']) ?>"></canvas>
       <ul class="i3d-key">
         <li><i style="--k:#c6ff3d"></i>Subnets publics 10.10.0.0/24 et 10.10.1.0/24, route 0.0.0.0/0 vers l’IGW</li>
         <li><i style="--k:#b9a6ff"></i>Subnets privés 10.10.10.0/24 et 10.10.11.0/24, sans NAT</li>
+        <?php if ($alb): ?><li><i style="--k:#ff4fd8"></i>ALB : seul point d’entrée, répartit les requêtes sur les 2 zones</li><?php endif ?>
         <li><i style="--k:#00d4ff"></i><?= $alb ? 'Security groups : 80 ouvert sur l’ALB seulement, ' . ($fg ? 'tâches' : 'instances') . ' joignables par l’ALB' : 'Security group : 80 ouvert, 22 réservé à l’admin' ?></li>
         <li>Glisse pour tourner · paquets verts : requêtes, bleus : réponses</li>
       </ul>
