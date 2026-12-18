@@ -65,15 +65,7 @@ cd ../tp04-iam && terraform init && terraform apply
 cd ../projet-final && terraform init && terraform apply
 ```
 
-Le service démarre avec l'image nginx par défaut. Puis l'image CodaShop :
-
-```bash
-REPO=$(terraform output -raw ecr_repository_url)
-aws ecr get-login-password | docker login --username AWS --password-stdin ${REPO%%/*}
-docker build --provenance=false -t $REPO:v1 -f ../tp03-conteneurs/Dockerfile --build-arg STUDENT=$TF_VAR_student ../tp02-terraform-socle/site
-docker push $REPO:v1
-terraform apply -var image=$REPO:v1
-```
+Le même `apply` construit l'image CodaShop (site du TP2, `tp03-conteneurs/Dockerfile`), la pousse dans ECR et la déploie (`projet-final/image.tf`) : Docker doit tourner là où l'on lance Terraform. L'étiquette de l'image est une empreinte du site et du Dockerfile : sans modification, rien n'est reconstruit ; un fichier modifié dans `tp02-terraform-socle/site` donne une nouvelle image au prochain `apply`.
 
 Le changement d'image est un rolling update : ECS démarre les nouvelles tâches avant d'arrêter les anciennes, et revient seul à l'image précédente si les nouvelles ne démarrent pas (circuit breaker).
 

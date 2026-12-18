@@ -13,12 +13,6 @@ variable "student" {
   }
 }
 
-variable "image" {
-  description = "Image du conteneur (ECR une fois poussée)"
-  type        = string
-  default     = "public.ecr.aws/nginx/nginx:stable"
-}
-
 variable "min_tasks" {
   type    = number
   default = 2

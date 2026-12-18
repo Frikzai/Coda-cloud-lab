@@ -4,8 +4,8 @@ Un thème = un membre = ses fichiers Terraform + son dossier `docs/` + sa partie
 
 ## 1. Architecture et IaC - intégrateur (compte « prod ») : ...
 
-- **Terraform** : `versions.tf`, `variables.tf`, `outputs.tf`, `reseau.tf`
-- **À faire** : relire et fusionner les PR, `plan` / `apply` sur le compte « prod », construire et pousser l'image CodaShop, chronométrer un `destroy` + `apply` complet
+- **Terraform** : `versions.tf`, `variables.tf`, `outputs.tf`, `reseau.tf`, `image.tf`
+- **À faire** : relire et fusionner les PR, `plan` / `apply` sur le compte « prod » (l'`apply` construit et pousse l'image CodaShop), chronométrer un `destroy` + `apply` complet
 - **Doc** : `01-architecture.md`
 - **Oral (2 min 30)** : le besoin, le schéma, les choix
 - **Question du comité** : « destroy + apply fonctionnent ? Pourquoi Fargate ? »
@@ -13,7 +13,7 @@ Un thème = un membre = ses fichiers Terraform + son dossier `docs/` + sa partie
 ## 2. Haute disponibilité et résilience - membre : ...
 
 - **Terraform** : `alb.tf`, `ecs.tf`
-- **Ajout** : `availability_zone_rebalancing = "ENABLED"` sur le service ECS (les tâches se rééquilibrent sur les 2 AZ après une panne) ; une image `v2` pour montrer un rolling update
+- **Ajout** : `availability_zone_rebalancing = "ENABLED"` sur le service ECS (les tâches se rééquilibrent sur les 2 AZ après une panne) ; un rolling update en direct : modifier un texte de `tp02-terraform-socle/site`, puis `apply` (nouvelle image)
 - **Mesures** : 3 arrêts de tâche avec la `watch_command` (requêtes perdues, durée du remplacement), médiane retenue
 - **Doc** : `03-resilience.md`
 - **Oral (2 min 30)** : la démo, une tâche arrêtée pendant que le site continue de répondre
