@@ -5,42 +5,74 @@
 ## Schéma
 
 ```mermaid
-flowchart LR
-  C["Clients"] -->|"HTTP 80"| ALB
-  subgraph VPC["VPC 10.10.0.0/16 · Internet Gateway, pas de NAT"]
-    ALB["ALB codashop-…-prod-alb<br/>SG : 80 depuis Internet"]
-    subgraph AZA["us-east-1a"]
-      TA["public-a 10.10.0.0/24<br/>tâche Fargate CodaShop"]
+flowchart TB
+  U(["Clients · navigateur"])
+  ALB["Application Load Balancer<br/>:80 · health check GET /"]
+
+  subgraph VPC["VPC 10.10.0.0/16"]
+    ALB
+    subgraph A["us-east-1a"]
+      subgraph SA["public-a 10.10.0.0/24"]
+        TA["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU · 512 Mo"]
+      end
       PA["private-a 10.10.10.0/24<br/>réservé à la base"]
     end
-    subgraph AZB["us-east-1b"]
-      TB["public-b 10.10.1.0/24<br/>tâche Fargate CodaShop"]
+    subgraph B["us-east-1b"]
+      subgraph SB["public-b 10.10.1.0/24"]
+        TB["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU · 512 Mo"]
+      end
       PB["private-b 10.10.11.0/24<br/>réservé à la base"]
     end
   end
-  ALB -->|"80, SG des tâches"| TA
-  ALB --> TB
-  ECR[("ECR<br/>image CodaShop")] -.->|"pull"| TA & TB
-  TA & TB -.->|"journaux"| CW["CloudWatch<br/>logs, 4 alarmes, dashboard"]
-  CW -->|"alarme"| SNS["SNS : e-mail d'astreinte"]
-  DATA[("S3 chiffré KMS + Secrets Manager<br/>(TP4)")]
+
+  subgraph R["Services de la région"]
+    SVC["Service ECS<br/>2 à 4 tâches · cible CPU 50 %"]
+    ECR[("ECR<br/>image CodaShop")]
+    CW["CloudWatch<br/>logs · dashboard · 4 alarmes"]
+    SNS["SNS<br/>e-mail d'astreinte"]
+    DATA[("S3 chiffré KMS<br/>Secrets Manager")]
+  end
+
+  U -->|"HTTP :80 · SG alb : ouvert à Internet"| ALB
+  ALB -->|"HTTP :80 · SG tâches : ALB seulement"| TA
+  ALB -->|"HTTP :80"| TB
+  VPC -.-|"tâches gérées par"| SVC
+  VPC -.->|"pull de l'image"| ECR
+  VPC -.->|"logs, métriques"| CW
+  CW -->|"alarme"| SNS
+
+  linkStyle 0,1,2 stroke:#ff4a1c,stroke-width:3px
+  classDef reserve stroke-dasharray:5 4
+  class PA,PB reserve
 ```
+
+En orange, le trajet d'un client ; en pointillés, le trafic de service (image, logs, gestion des tâches). Tout ce schéma est décrit dans Terraform : le réseau dans `tp02-terraform-socle/`, le reste dans `projet-final/`.
+
+## Le trajet d'une requête
+
+1. **Entrée** : le client appelle le nom DNS de l'ALB sur le port 80. Le security group de l'ALB est le seul ouvert à Internet.
+2. **Choix de la tâche** : l'ALB envoie la requête à une tâche saine, dans l'une ou l'autre zone. Il teste la vraie page `GET /` de chaque tâche toutes les 10 s : après 2 échecs de suite, la tâche ne reçoit plus rien (≈ 20 s).
+3. **Arrivée dans la tâche** : le security group des tâches n'accepte que celui de l'ALB. L'IP publique d'une tâche ne sert qu'à sortir (tirer l'image, envoyer les logs) : personne ne peut l'appeler en direct, et il n'y a pas de SSH.
+4. **Réponse** : Apache et PHP génèrent la page, qui repart par l'ALB. La ligne de log part dans CloudWatch Logs (7 jours de rétention).
+5. **Surveillance** : CloudWatch suit requêtes, erreurs 5xx, latence p95 et CPU. Une alarme publie sur SNS, qui envoie un e-mail à l'astreinte. Au-dessus de 50 % de CPU moyen, le service ECS ajoute des tâches, jusqu'à 4.
+
+Si une tâche ou une zone tombe, l'ALB n'envoie plus de trafic vers elle et le service ECS relance une tâche : détail et mesures dans `03-resilience.md`.
 
 ## Composants
 
-Tous les noms commencent par `codashop-<prénom>` (compte « prod »). Code : `tp02-terraform-socle/` (réseau), `tp04-iam/` (données), `projet-final/` (application et supervision).
+Tous les noms commencent par `codashop-<prénom>` (compte « prod »).
 
-| Composant | Nom / identifiant | Rôle |
-|---|---|---|
-| VPC | `…-vpc`, 10.10.0.0/16 | Réseau isolé, 2 zones de disponibilité |
-| Subnets | `…-public-us-east-1a/b` (10.10.0.0/24, 10.10.1.0/24), `…-private-us-east-1a/b` (10.10.10.0/24, 10.10.11.0/24) | Publics : ALB et tâches. Privés : réservés à une future base |
-| Route tables | `…-rt-public` (0.0.0.0/0 → IGW) ; table principale pour les privés (local seulement) | Seuls les subnets publics sortent sur Internet |
-| Security groups | `…-prod-alb-sg` : 80 depuis Internet, sortie vers les tâches seulement. `…-prod-tasks-sg` : 80 depuis l'ALB seulement | Moindre privilège : aucune tâche joignable en direct, pas de SSH |
-| Load balancer | `…-prod-alb`, target group `…-prod-tg` (cibles IP, health check sur `/`) | Point d'entrée unique, répartit sur les 2 AZ |
-| Calcul | Cluster `…-prod`, service `…-prod-web` : 2 à 4 tâches Fargate (0,25 vCPU, 512 Mo), auto-scaling sur CPU 50 % | Sert CodaShop, remplace toute tâche en échec |
-| Image | Dépôt ECR `…-prod`, scan à chaque push | Image privée construite par `tp03-conteneurs/Dockerfile` |
-| Supervision | Topic SNS `…-prod-alerts`, 4 alarmes, dashboard `…-prod-ops` | Alerte par e-mail ; 4 signaux d'or |
-| Données | Bucket S3 chiffré par clé KMS dédiée, secret Secrets Manager (TP4) | Données et secrets hors du code |
+| Composant | Nom / identifiant | Rôle | Code |
+|---|---|---|---|
+| VPC | `…-vpc`, 10.10.0.0/16 | Réseau isolé, 2 zones de disponibilité | `tp02-terraform-socle/` |
+| Subnets | `…-public-us-east-1a/b` (10.10.0.0/24, 10.10.1.0/24), `…-private-us-east-1a/b` (10.10.10.0/24, 10.10.11.0/24) | Publics : ALB et tâches. Privés : réservés à une future base | `tp02-terraform-socle/` |
+| Route tables | `…-rt-public` (0.0.0.0/0 → IGW) ; table principale pour les privés (local seulement) | Seuls les subnets publics sortent sur Internet | `tp02-terraform-socle/` |
+| Security groups | `…-prod-alb-sg` : 80 depuis Internet, sortie vers les tâches seulement. `…-prod-tasks-sg` : 80 depuis l'ALB seulement | Moindre privilège : aucune tâche joignable en direct, pas de SSH | `reseau.tf` |
+| Load balancer | `…-prod-alb`, target group `…-prod-tg` (cibles IP, health check sur `/`) | Point d'entrée unique, répartit sur les 2 AZ | `alb.tf` |
+| Calcul | Cluster `…-prod`, service `…-prod-web` : 2 à 4 tâches Fargate (0,25 vCPU, 512 Mo), auto-scaling sur CPU 50 % | Sert CodaShop, remplace toute tâche en échec | `ecs.tf` |
+| Image | Dépôt ECR `…-prod`, scan à chaque push | Image privée construite par `tp03-conteneurs/Dockerfile` | `ecs.tf` |
+| Supervision | Topic SNS `…-prod-alerts`, 4 alarmes, dashboard `…-prod-ops` | Alerte par e-mail ; 4 signaux d'or | `supervision.tf` |
+| Données | Bucket S3 chiffré par clé KMS dédiée, secret Secrets Manager | Données et secrets hors du code | `tp04-iam/` |
 
 ## Choix et justifications
 
