@@ -7,50 +7,58 @@
 ```mermaid
 flowchart TB
   U(["Clients · navigateur"])
-  ALB["Application Load Balancer<br/>:80 · health check GET /"]
+  DEV(["Codespace<br/>terraform apply"])
 
   subgraph VPC["VPC 10.10.0.0/16"]
-    ALB
+    IGW["Internet Gateway"]
+    ALB["Application Load Balancer<br/>:80 · health check GET /"]
     subgraph A["us-east-1a"]
       subgraph SA["public-a 10.10.0.0/24"]
-        TA["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU · 512 Mo"]
+        TA["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU"]
       end
       PA["private-a 10.10.10.0/24<br/>réservé à la base"]
     end
     subgraph B["us-east-1b"]
       subgraph SB["public-b 10.10.1.0/24"]
-        TB["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU · 512 Mo"]
+        TB["Tâche Fargate CodaShop<br/>Apache + PHP · 0,25 vCPU"]
       end
       PB["private-b 10.10.11.0/24<br/>réservé à la base"]
     end
   end
 
-  subgraph R["Services de la région"]
-    SVC["Service ECS<br/>2 à 4 tâches · cible CPU 50 %"]
+  subgraph R["Services régionaux"]
+    SVC["Service ECS · LabRole<br/>2 à 4 tâches · CPU 50 %<br/>circuit breaker"]
     ECR[("ECR<br/>image CodaShop")]
-    CW["CloudWatch<br/>logs · dashboard · 4 alarmes"]
+    CW["CloudWatch<br/>logs 7 j · dashboard<br/>4 alarmes + 1 composite"]
     SNS["SNS<br/>e-mail d'astreinte"]
-    DATA[("S3 chiffré KMS<br/>Secrets Manager")]
+    KMS["Clé KMS<br/>rotation"]
+    S3[("S3 versionné<br/>TLS obligatoire")]
+    SM[("Secrets Manager<br/>mot de passe base")]
   end
 
-  U -->|"HTTP :80 · SG alb : ouvert à Internet"| ALB
-  ALB -->|"HTTP :80 · SG tâches : ALB seulement"| TA
-  ALB -->|"HTTP :80"| TB
-  VPC -.-|"tâches gérées par"| SVC
-  VPC -.->|"pull de l'image"| ECR
+  U -->|"HTTP :80"| IGW
+  IGW -->|"SG alb : ouvert à Internet"| ALB
+  ALB -->|"SG tâches : ALB seulement"| TA
+  ALB --> TB
+  VPC -.- SVC
+  VPC -.-> ECR
   VPC -.->|"logs, métriques"| CW
+  DEV -->|"push"| ECR
   CW -->|"alarme"| SNS
+  KMS -.->|"chiffre"| S3
+  KMS -.->|"chiffre"| SM
 
-  linkStyle 0,1,2 stroke:#ff4a1c,stroke-width:3px
+  linkStyle 0,1,2,3 stroke:#ff4a1c,stroke-width:3px
+  linkStyle 8 stroke:#c62828,stroke-width:2px
   classDef reserve stroke-dasharray:5 4
   class PA,PB reserve
 ```
 
-En orange, le trajet d'un client ; en pointillés, le trafic de service (image, logs, gestion des tâches). Tout ce schéma est décrit dans Terraform : le réseau dans `tp02-terraform-socle/`, le reste dans `projet-final/`.
+En orange, le trajet d'un client ; en rouge, l'alerte ; en pointillés, le trafic de service : gestion des tâches, pull de l'image, logs et métriques, chiffrement. Tout est décrit dans Terraform : le réseau dans `tp02-terraform-socle/`, le reste dans `projet-final/`. Lancé depuis le Codespace, `terraform apply` construit aussi l'image et la pousse dans ECR.
 
 ## Le trajet d'une requête
 
-1. **Entrée** : le client appelle le nom DNS de l'ALB sur le port 80. Le security group de l'ALB est le seul ouvert à Internet.
+1. **Entrée** : le client appelle le nom DNS de l'ALB sur le port 80, par l'Internet Gateway du VPC. Le security group de l'ALB est le seul ouvert à Internet.
 2. **Choix de la tâche** : l'ALB envoie la requête à une tâche saine, dans l'une ou l'autre zone. Il teste la vraie page `GET /` de chaque tâche toutes les 10 s : après 2 échecs de suite, la tâche ne reçoit plus rien (≈ 20 s).
 3. **Arrivée dans la tâche** : le security group des tâches n'accepte que celui de l'ALB. L'IP publique d'une tâche ne sert qu'à sortir (tirer l'image, envoyer les logs) : personne ne peut l'appeler en direct, et il n'y a pas de SSH.
 4. **Réponse** : Apache et PHP génèrent la page, qui repart par l'ALB. La ligne de log part dans CloudWatch Logs (7 jours de rétention).
@@ -70,9 +78,9 @@ Tous les noms commencent par `codashop-<prénom>` (compte « prod »).
 | Security groups | `…-prod-alb-sg` : 80 depuis Internet, sortie vers les tâches seulement. `…-prod-tasks-sg` : 80 depuis l'ALB seulement | Moindre privilège : aucune tâche joignable en direct, pas de SSH | `reseau.tf` |
 | Load balancer | `…-prod-alb`, target group `…-prod-tg` (cibles IP, health check sur `/`) | Point d'entrée unique, répartit sur les 2 AZ | `alb.tf` |
 | Calcul | Cluster `…-prod`, service `…-prod-web` : 2 à 4 tâches Fargate (0,25 vCPU, 512 Mo), auto-scaling sur CPU 50 % | Sert CodaShop, remplace toute tâche en échec | `ecs.tf` |
-| Image | Dépôt ECR `…-prod`, scan à chaque push | Image privée construite par `tp03-conteneurs/Dockerfile` | `ecs.tf` |
-| Supervision | Topic SNS `…-prod-alerts`, 4 alarmes, dashboard `…-prod-ops` | Alerte par e-mail ; 4 signaux d'or | `supervision.tf` |
-| Données | Bucket S3 chiffré par clé KMS dédiée, secret Secrets Manager | Données et secrets hors du code | `tp04-iam/` |
+| Image | Dépôt ECR `…-prod`, scan à chaque push, étiquette = empreinte du site | Image privée construite par `tp03-conteneurs/Dockerfile` à chaque `apply` où le site change | `image.tf`, `ecs.tf` |
+| Supervision | Topic SNS `…-prod-alerts`, 4 alarmes + 1 composite (`…-site-indisponible`), dashboard `…-prod-ops` | Alerte par e-mail ; 4 signaux d'or | `supervision.tf` |
+| Données | Bucket S3 versionné chiffré par clé KMS dédiée (TLS obligatoire), secret Secrets Manager | Données et secrets hors du code | `donnees.tf` |
 
 ## Choix et justifications
 
@@ -93,7 +101,6 @@ Dans l'ordre (le projet final lit le VPC du TP2 par son tag `Name`) :
 
 ```bash
 cd tp02-terraform-socle && terraform init && terraform apply
-cd ../tp04-iam && terraform init && terraform apply
 cd ../projet-final && terraform init && terraform apply
 ```
 
