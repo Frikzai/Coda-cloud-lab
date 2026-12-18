@@ -36,7 +36,7 @@ resource "aws_ecs_task_definition" "web" {
 
   container_definitions = jsonencode([{
     name      = "web"
-    image     = var.image
+    image     = terraform_data.image.output
     essential = true
     portMappings = [{
       containerPort = 80
