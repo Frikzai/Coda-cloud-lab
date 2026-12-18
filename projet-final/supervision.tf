@@ -155,11 +155,13 @@ resource "aws_cloudwatch_dashboard" "main" {
         type = "alarm", x = 0, y = 13, width = 24, height = 3
         properties = {
           title = "État des alarmes"
-          alarms = [
-            aws_cloudwatch_metric_alarm.unhealthy_tasks.arn,
-            aws_cloudwatch_metric_alarm.http_5xx.arn,
-            aws_cloudwatch_metric_alarm.cpu_high.arn,
-            aws_cloudwatch_metric_alarm.latency.arn
+            alarms = [
+              aws_cloudwatch_metric_alarm.unhealthy_tasks.arn,
+              aws_cloudwatch_metric_alarm.http_5xx.arn,
+              aws_cloudwatch_metric_alarm.cpu_high.arn,
+              aws_cloudwatch_metric_alarm.latency.arn,
+              aws_cloudwatch_composite_alarm.site_down.arn
+            ]
           ]
         }
       }
