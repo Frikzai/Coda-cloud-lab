@@ -61,6 +61,9 @@ resource "aws_ecs_service" "web" {
   launch_type                       = "FARGATE"
   health_check_grace_period_seconds = 60
 
+  # Les tâches se rééquilibrent sur les 2 AZ après une panne
+  availability_zone_rebalancing = "ENABLED"
+
   # A new image that does not start is rolled back automatically
   deployment_circuit_breaker {
     enable   = true
