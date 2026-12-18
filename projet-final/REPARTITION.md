@@ -4,7 +4,8 @@ Un thème = un membre = ses fichiers Terraform + son dossier `docs/` + sa partie
 
 ## 1. Architecture et IaC - intégrateur (compte « prod ») : ...
 
-- **Terraform** : `versions.tf`, `variables.tf`, `outputs.tf`, `reseau.tf`, `image.tf`
+- **Terraform** : `versions.tf`, `variables.tf`, `outputs.tf`, `reseau.tf`, `image.tf`, `base.tf` (base RDS et sauvegardes)
+- **Démo** : `demo.sh` (actions en ligne de commande) et `banc.py` (boutons et vue AWS en direct sur la dernière diapo, lancé depuis le Codespace)
 - **À faire** : relire et fusionner les PR, `plan` / `apply` sur le compte « prod » (l'`apply` construit et pousse l'image CodaShop), chronométrer un `destroy` + `apply` complet
 - **Doc** : `01-architecture.md`
 - **Oral (2 min 30)** : le besoin, le schéma, les choix

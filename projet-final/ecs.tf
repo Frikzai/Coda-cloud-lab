@@ -42,6 +42,10 @@ resource "aws_ecs_task_definition" "web" {
       containerPort = 80
       protocol      = "tcp"
     }]
+    environment = [
+      { name = "DB_HOST", value = aws_db_instance.main.address },
+      { name = "DB_AZ", value = aws_db_instance.main.availability_zone },
+    ]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
