@@ -14,10 +14,10 @@ Une variable ou une sortie propre à une partie se déclare **dans le fichier de
 
 ## Circuit Git
 
-1. Partir de la branche d'intégration :
+1. Partir de `main` :
 
    ```bash
-   git fetch && git switch -c feature/pf-<partie> origin/feature/projet-final-docs
+   git fetch && git switch -c feature/pf-<partie> origin/main
    ```
 
 2. Modifier ses fichiers, puis vérifier (pas besoin de compte AWS) :
@@ -26,7 +26,7 @@ Une variable ou une sortie propre à une partie se déclare **dans le fichier de
    cd projet-final && terraform init && terraform fmt && terraform validate
    ```
 
-3. Committer, pousser, ouvrir une pull request vers `feature/projet-final-docs`.
+3. Committer, pousser, ouvrir une pull request vers `main`.
 4. La personne 1 relit, merge, puis sur le compte « prod » : `git pull`, `terraform plan` (seuls les ajouts de la PR doivent apparaître), `terraform apply`.
 
 **Échéance des PR : 12:15**, pour un `apply` complet avant 12:30. Avant la revue : `terraform plan` sur le compte « prod » doit répondre « No changes ».
