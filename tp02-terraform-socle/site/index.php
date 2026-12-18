@@ -188,6 +188,7 @@ $facts = [
     <a href="#news">Newsletter</a>
   </nav>
   <div class="tools">
+    <a class="deck" href="presentation.html" aria-label="Présentation"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg><span>Présentation</span></a>
     <button class="kbd" type="button" aria-label="Ouvrir la palette de commandes (Ctrl ou Cmd + K)" aria-haspopup="dialog">⌘K</button>
     <button class="cart" type="button" aria-label="Panier vide" aria-haspopup="dialog">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>
